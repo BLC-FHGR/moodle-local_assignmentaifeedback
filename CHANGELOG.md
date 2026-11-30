@@ -3,6 +3,16 @@
 Änderungen an der FHGR-Fassung von `local_assignmentaifeedback` (bis v2.6.0-fhgr:
 `local_aigrade`). Einträge vor v3.0.0-fhgr nennen weiterhin die damaligen Namen.
 
+## v3.5.1-fhgr - 2026-11-30
+**The AI feedback is framed for the teacher, not the student.** The framing line the plugin
+appends to every prompt asked the model to address the student directly (in German with
+"Sie"), which contradicts instructions that forbid any direct address.
+- `prompt_address_language` (de/en) now says the feedback is for the teacher, asks for no
+  direct address and asks for German in both language packs, since background grading
+  can run in the site's default language.
+- The default instructions (with and without rubric) say the same. Instructions already
+  saved in the site settings or in an assignment are not changed.
+
 ## v3.5.0-fhgr - 2026-11-30
 **The AI feedback panel starts collapsed.** Teachers open the suggestion deliberately
 instead of seeing it before forming their own judgement.

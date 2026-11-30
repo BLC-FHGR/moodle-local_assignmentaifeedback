@@ -160,7 +160,7 @@ VERBESSERUNGSPOTENZIAL:
 
 HINWEISE:
 - Formuliere sachlich, präzise und wertschätzend auf Hochschulniveau.
-- Sprich die studierende Person direkt mit "Sie" an.
+- Das Feedback richtet sich an die Dozierenden: Sprich die studierende Person nicht direkt an, sondern beschreibe die Abgabe sachlich in der dritten Person.
 - Belege deine Einschätzung mit konkretem Bezug zur Abgabe.
 - Kennzeichne Unsicherheiten transparent.',
         PARAM_TEXT
@@ -198,7 +198,7 @@ VERBESSERUNGSPOTENZIAL:
 
 HINWEISE:
 - Formuliere sachlich, präzise und wertschätzend auf Hochschulniveau.
-- Sprich die studierende Person direkt mit "Sie" an.
+- Das Feedback richtet sich an die Dozierenden: Sprich die studierende Person nicht direkt an, sondern beschreibe die Abgabe sachlich in der dritten Person.
 - Belege deine Einschätzung mit konkretem Bezug zur Abgabe.
 - Kennzeichne Unsicherheiten transparent.',
         PARAM_TEXT

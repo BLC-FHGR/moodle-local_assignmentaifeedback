@@ -121,7 +121,7 @@ $string['default_grading_criteria'] = 'Grade this assignment based on standard a
 $string['prompt_framing_heading'] = 'FRAMING:';
 $string['prompt_max_points'] = 'Maximum achievable points: {$a}.';
 $string['prompt_recommendation_only'] = 'Provide a justified point recommendation. No final grade is assigned - the teacher makes the final decision.';
-$string['prompt_address_language'] = 'Respond in a factual, university-level register and address the student directly.';
+$string['prompt_address_language'] = 'The feedback is addressed to the teacher, not to the student. Respond in German, in a factual, university-level register, without addressing anyone directly.';
 
 // File / extraction notices.
 $string['file_submission_separator'] = '--- File submission content ---';

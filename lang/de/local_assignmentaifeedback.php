@@ -120,7 +120,7 @@ $string['default_grading_criteria'] = 'Bewerten Sie diese Arbeit anhand übliche
 $string['prompt_framing_heading'] = 'RAHMENBEDINGUNGEN:';
 $string['prompt_max_points'] = 'Maximal erreichbare Punktzahl: {$a}.';
 $string['prompt_recommendation_only'] = 'Gib eine begründete Punkteempfehlung ab. Es wird keine abschliessende Note vergeben – die finale Bewertung nehmen die Dozierenden vor.';
-$string['prompt_address_language'] = 'Antworte auf Deutsch, sachlich und auf Hochschulniveau, und sprich die studierende Person direkt mit "Sie" an.';
+$string['prompt_address_language'] = 'Das Feedback richtet sich an die Dozierenden, nicht an die studierende Person. Antworte auf Deutsch, sachlich und auf Hochschulniveau, ohne direkte Ansprache.';
 
 // Datei-/Extraktionshinweise.
 $string['file_submission_separator'] = '--- Inhalt der Datei-Abgabe ---';
