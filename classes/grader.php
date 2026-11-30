@@ -68,9 +68,11 @@ class grader {
      *
      * @param int $userid The user ID to grade
      * @param bool $force_regrade Whether to regenerate feedback that is still current
+     * @param bool $countrun Whether a successful run counts against the student's limit
+     *  of feedback runs (direct student feedback, run triggered by submitting)
      * @return array Result with success status and any errors
      */
-    public function grade_single_submission($userid, $force_regrade = false) {
+    public function grade_single_submission($userid, $force_regrade = false, $countrun = false) {
         try {
             // Taken before the text is read: should the student change the submission
             // while the AI request runs, the stored fingerprint is the older one and
@@ -105,7 +107,7 @@ class grader {
             $feedback = $this->call_ai_service($prompt);
 
             if ($feedback) {
-                $this->save_feedback($userid, $feedback, $fingerprint);
+                $this->save_feedback($userid, $feedback, $fingerprint, $countrun);
                 return ['success' => true, 'regraded' => $force_regrade, 'feedback' => trim($feedback)];
             }
 
@@ -127,6 +129,18 @@ class grader {
      * @return string
      */
     private function resolve_instructions($has_rubric) {
+        // Feedback that goes directly to the student has its own, formative prompt. The
+        // rubric, if uploaded, is still appended by build_prompt().
+        if ($this->is_student_feedback()) {
+            $instructions = $this->aiconfig->instructions_student ?? '';
+            if (empty($instructions)) {
+                $instructions = get_config('local_assignmentaifeedback', 'default_instructions_student');
+            }
+            if (!empty($instructions)) {
+                return (string)$instructions;
+            }
+        }
+
         if ($has_rubric) {
             $instructions = $this->aiconfig->instructions_with_rubric ?? '';
             if (empty($instructions)) {
@@ -598,11 +612,18 @@ class grader {
         // The student submission to be assessed.
         $parts[] = get_string('student_submission_label', 'local_assignmentaifeedback') . "\n" . $submission_text;
 
-        // Neutral framing.
-        $framing  = get_string('prompt_framing_heading', 'local_assignmentaifeedback') . "\n";
-        $framing .= "- " . get_string('prompt_max_points', 'local_assignmentaifeedback', $max_grade) . "\n";
-        $framing .= "- " . get_string('prompt_recommendation_only', 'local_assignmentaifeedback') . "\n";
-        $framing .= "- " . get_string('prompt_address_language', 'local_assignmentaifeedback');
+        // Neutral framing. It depends on who reads the feedback: the teacher (a point
+        // recommendation for their own judgement) or the student (formative feedback that
+        // counts towards no grade).
+        $framing = get_string('prompt_framing_heading', 'local_assignmentaifeedback') . "\n";
+        if ($this->is_student_feedback()) {
+            $framing .= "- " . get_string('prompt_student_formative', 'local_assignmentaifeedback') . "\n";
+            $framing .= "- " . get_string('prompt_student_address', 'local_assignmentaifeedback');
+        } else {
+            $framing .= "- " . get_string('prompt_max_points', 'local_assignmentaifeedback', $max_grade) . "\n";
+            $framing .= "- " . get_string('prompt_recommendation_only', 'local_assignmentaifeedback') . "\n";
+            $framing .= "- " . get_string('prompt_address_language', 'local_assignmentaifeedback');
+        }
         $parts[] = $framing;
 
         return implode("\n\n", $parts);
@@ -707,9 +728,10 @@ class grader {
      * @param int $userid
      * @param string $feedback
      * @param string $fingerprint Fingerprint of the submission the feedback was generated from
+     * @param bool $countrun Whether this run counts against the student's limit of runs
      * @return bool Success status
      */
-    private function save_feedback($userid, $feedback, $fingerprint) {
+    private function save_feedback($userid, $feedback, $fingerprint, $countrun = false) {
         global $DB;
 
         $feedback     = trim($feedback);
@@ -729,6 +751,9 @@ class grader {
             $existing->feedback       = $feedback;
             $existing->submissionhash = $fingerprint;
             $existing->timemodified   = $now;
+            if ($countrun) {
+                $existing->runcount = (int) ($existing->runcount ?? 0) + 1;
+            }
             $DB->update_record('local_assignmentaifeedback_feedback', $existing);
         } else {
             $record = new \stdClass();
@@ -736,6 +761,7 @@ class grader {
             $record->userid         = $userid;
             $record->feedback       = $feedback;
             $record->submissionhash = $fingerprint;
+            $record->runcount       = $countrun ? 1 : 0;
             $record->timecreated    = $now;
             $record->timemodified   = $now;
             $DB->insert_record('local_assignmentaifeedback_feedback', $record);
@@ -748,6 +774,97 @@ class grader {
         ]);
 
         return true;
+    }
+
+    /**
+     * Whether the feedback of this assignment goes directly to the student.
+     *
+     * @return bool
+     */
+    public function is_student_feedback() {
+        return !empty($this->aiconfig->student_feedback);
+    }
+
+    /**
+     * Whether a student has used up the feedback runs the assignment allows.
+     *
+     * Only runs triggered by submitting count (see save_feedback()); runs a teacher
+     * starts with the grading buttons do not.
+     *
+     * @param \stdClass $config Row from local_assignmentaifeedback_config
+     * @param int $assignmentid
+     * @param int $userid
+     * @return bool
+     */
+    public static function student_runs_exhausted($config, $assignmentid, $userid) {
+        global $DB;
+
+        $max = (int) ($config->student_max_runs ?? 0);
+        if ($max <= 0) {
+            return false;
+        }
+        $runs = (int) $DB->get_field('local_assignmentaifeedback_feedback', 'runcount',
+            ['assignmentid' => $assignmentid, 'userid' => $userid]);
+
+        return $runs >= $max;
+    }
+
+    /**
+     * What the student sees in the "AI feedback" row of their submission status.
+     *
+     * States:
+     *  - notsubmitted: nothing handed in yet (or only a draft); feedback comes after submitting
+     *  - pending: the feedback for the current submission is being generated
+     *  - ready: the feedback matches the current submission
+     *  - limit: the submission changed but the student used up the runs; the older
+     *    feedback is shown, if any
+     *  - failed: the last run for the current submission failed for good
+     *
+     * The feedback HTML is cleaned with format_text(): it is AI output shown to the
+     * student, so it must not carry scripts or other active content.
+     *
+     * @param int $userid
+     * @return array
+     */
+    public function get_student_state($userid) {
+        $instance   = $this->assignment->get_instance();
+        $submission = $this->assignment->get_user_submission($userid, false);
+        $record     = self::get_stored_feedback_record($instance->id, $userid);
+        $max        = (int) ($this->aiconfig->student_max_runs ?? 0);
+
+        $state = [
+            'state'        => 'notsubmitted',
+            'feedback'     => '',
+            'timemodified' => 0,
+            'runs'         => $record ? (int) ($record->runcount ?? 0) : 0,
+            'maxruns'      => $max,
+        ];
+
+        if (!$submission || $submission->status !== ASSIGN_SUBMISSION_STATUS_SUBMITTED) {
+            return $state;
+        }
+
+        $hasfeedback = $record && trim(strip_tags((string) $record->feedback)) !== '';
+        if ($hasfeedback) {
+            $state['feedback']     = format_text($record->feedback, FORMAT_HTML, ['context' => $this->context]);
+            $state['timemodified'] = (int) $record->timemodified;
+        }
+
+        $error = self::get_error_record($instance->id, $userid);
+
+        if ($hasfeedback && !$this->is_feedback_stale($record, $userid)) {
+            $state['state'] = 'ready';
+        } else if ($max > 0 && $state['runs'] >= $max) {
+            $state['state'] = 'limit';
+        } else if ($error && empty($error->retrying) && $error->timemodified >= $submission->timemodified) {
+            // A failure recorded before the latest change of the submission belongs to an
+            // earlier version: the new version is queued again.
+            $state['state'] = 'failed';
+        } else {
+            $state['state'] = 'pending';
+        }
+
+        return $state;
     }
 
     /**

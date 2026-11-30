@@ -32,6 +32,7 @@ $string['assignmentaifeedback_help'] = 'Aktiviert die KI-gestützte Bewertungsun
 // Capabilities.
 $string['assignmentaifeedback:grade'] = 'KI zur Unterstützung der Bewertung von Abgaben verwenden';
 $string['assignmentaifeedback:configure'] = 'KI-Bewertung für eine Aufgabe aktivieren und deren Einstellungen bearbeiten';
+$string['assignmentaifeedback:viewownfeedback'] = 'KI-Feedback zur eigenen Abgabe sehen (bei Aufgaben mit Feedback direkt an Studierende)';
 
 // Warnhinweis im Aufgaben-Formular.
 $string['assignmentaifeedback_warning'] = 'Hinweis zur KI-Bewertung';
@@ -98,6 +99,32 @@ $string['assignmentaifeedback_instructions_with_rubric_field_help'] = 'Anweisung
 $string['assignmentaifeedback_instructions_without_rubric_field'] = 'KI-Anweisungen (ohne Beurteilungsraster)';
 $string['assignmentaifeedback_instructions_without_rubric_field_help'] = 'Anweisungen an die KI, wenn kein Raster hochgeladen wurde. Die KI bewertet dann anhand der Aufgabenstellung und dieser Anweisungen.';
 
+// Feedback direkt an Studierende (formative Abgaben).
+$string['assignmentaifeedback_student_feedback'] = 'Feedback direkt an Studierende';
+$string['assignmentaifeedback_student_feedback_help'] = 'Für formative Abgaben, z. B. Übungen in der Vorbereitungsphase. Nach jeder Abgabe erstellt die KI im Hintergrund ein Feedback und zeigt es der studierenden Person auf der Aufgabenseite in der Tabelle „Abgabestatus" an, ohne Prüfung durch Dozierende. Das gilt für Texteingabe und Datei-Upload. Das Feedback setzt keine Note.
+
+Es gelten die Anweisungen „KI-Anweisungen (Feedback an Studierende)"; ein hochgeladenes Beurteilungsraster wird mitgegeben. Ändert die studierende Person die Abgabe, entsteht ein neues Feedback, bis die maximale Anzahl erreicht ist. Damit mehrere Versuche möglich sind, müssen Studierende ihre Abgabe nach dem Abgeben noch bearbeiten können (z. B. ohne „Abgabe muss bestätigt werden").
+
+Voraussetzungen: ein laufender Cron und ein konfiguriertes Konto für die automatische Bewertung. Bis das Feedback erscheint, vergehen je nach Cron und Modell einige Minuten.';
+$string['assignmentaifeedback_instructions_student_field'] = 'KI-Anweisungen (Feedback an Studierende)';
+$string['assignmentaifeedback_instructions_student_field_help'] = 'Anweisungen an die KI, wenn das Feedback direkt an die Studierenden geht. Sie ersetzen die beiden anderen Anweisungsfelder. Formulieren Sie das Feedback lernorientiert, z. B.: Fehler benennen und erklären, Hinweise zur Verbesserung geben, aber keine Musterlösung liefern. Soll das Feedback in einer anderen Sprache als Deutsch erfolgen (z. B. bei Englisch-Übungen), schreiben Sie das hier hinein.';
+$string['assignmentaifeedback_student_max_runs'] = 'Maximale Anzahl Feedbacks pro Person';
+$string['assignmentaifeedback_student_max_runs_help'] = 'Wie oft eine studierende Person durch Abgeben ein neues Feedback erhalten kann. Ist die Anzahl erreicht, bleibt das letzte Feedback sichtbar und wird mit einem Hinweis versehen. Läufe, die Dozierende über die Schaltflächen starten, zählen nicht mit. Die Begrenzung schützt das KI-Kontingent und verhindert, dass die KI über viele Versuche als Lösungsgenerator genutzt wird.';
+$string['student_max_runs_unlimited'] = 'Unbegrenzt';
+$string['student_feedback_label'] = 'KI-Feedback';
+$string['student_feedback_notsubmitted'] = 'Das KI-Feedback wird nach der Abgabe erstellt.';
+$string['student_feedback_pending'] = 'Das Feedback wird erstellt. Das kann einige Minuten dauern; diese Seite aktualisiert sich von selbst.';
+$string['student_feedback_pending_long'] = 'Das Feedback braucht länger als üblich. Laden Sie die Seite später neu.';
+$string['student_feedback_stale'] = 'Die Abgabe wurde geändert. Das Feedback zur geänderten Fassung wird erstellt; bis dahin sehen Sie das Feedback zur vorherigen Fassung.';
+$string['student_feedback_limit'] = 'Die maximale Anzahl Feedbacks für diese Aufgabe ({$a}) ist erreicht. Das angezeigte Feedback bezieht sich auf eine frühere Fassung der Abgabe.';
+$string['student_feedback_failed'] = 'Das Feedback konnte nicht erstellt werden. Ihre Abgabe ist davon nicht betroffen. Wenden Sie sich bei Bedarf an die Lehrperson.';
+$string['student_feedback_disclaimer'] = 'Automatisch von einer KI erstellt, unverbindlich und ohne Einfluss auf die Bewertung. Es kann Fehler enthalten.';
+$string['student_feedback_created'] = 'Erstellt am {$a}';
+$string['student_feedback_runs'] = 'Feedback {$a->runs} von {$a->max}';
+$string['js_panel_student'] = 'Diese Aufgabe zeigt das KI-Feedback den Studierenden direkt unter ihrer Abgabe an. Ein neu erstellter Vorschlag ist sofort für die studierende Person sichtbar.';
+$string['assignmentaifeedback_instructions_student'] = 'Standard-Anweisungen (Feedback an Studierende)';
+$string['assignmentaifeedback_instructions_student_desc'] = 'Standardanweisungen für Aufgaben, die das KI-Feedback direkt an die Studierenden geben. Dieser Text wird in neue Aufgaben übernommen.';
+
 // Globale Default-Instruktionen (Einstellungsseite).
 $string['assignmentaifeedback_instructions_with_rubric'] = 'Standard-Anweisungen (mit Raster)';
 $string['assignmentaifeedback_instructions_with_rubric_desc'] = 'Standardanweisungen für Aufgaben mit hochgeladenem Beurteilungsraster. Dieser Text wird in neue Aufgaben übernommen, wenn die KI-Bewertung aktiviert wird.';
@@ -121,6 +148,8 @@ $string['prompt_framing_heading'] = 'RAHMENBEDINGUNGEN:';
 $string['prompt_max_points'] = 'Maximal erreichbare Punktzahl: {$a}.';
 $string['prompt_recommendation_only'] = 'Gib eine begründete Punkteempfehlung ab. Es wird keine abschliessende Note vergeben – die finale Bewertung nehmen die Dozierenden vor.';
 $string['prompt_address_language'] = 'Das Feedback richtet sich an die Dozierenden, nicht an die studierende Person. Antworte auf Deutsch, sachlich und auf Hochschulniveau, ohne direkte Ansprache.';
+$string['prompt_student_formative'] = 'Das Feedback geht direkt an die studierende Person und dient dem Lernen. Es fliesst in keine Bewertung ein; vergib keine Punkte und keine Note, ausser die Anweisungen verlangen es ausdrücklich.';
+$string['prompt_student_address'] = 'Sprich die studierende Person direkt mit "Sie" an. Antworte sachlich, verständlich und auf Hochschulniveau, auf Deutsch, sofern die Anweisungen keine andere Sprache verlangen.';
 
 // Datei-/Extraktionshinweise.
 $string['file_submission_separator'] = '--- Inhalt der Datei-Abgabe ---';
@@ -174,6 +203,7 @@ $string['privacy:metadata:local_assignmentaifeedback_feedback'] = 'Vom Plugin ge
 $string['privacy:metadata:local_assignmentaifeedback_feedback:userid'] = 'Die ID der studierenden Person, zu deren Abgabe der Vorschlag gehört.';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:feedback'] = 'Der von der KI erzeugte Feedback-Vorschlag.';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:submissionhash'] = 'Ein Fingerabdruck des Abgabeinhalts, aus dem der Vorschlag erstellt wurde. Damit wird eine geänderte Abgabe erkannt.';
+$string['privacy:metadata:local_assignmentaifeedback_feedback:runcount'] = 'Wie oft die studierende Person durch Abgeben ein Feedback erhalten hat (bei Aufgaben mit Feedback direkt an Studierende).';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:timecreated'] = 'Zeitpunkt der Erstellung des Vorschlags.';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:timemodified'] = 'Zeitpunkt der letzten Aktualisierung des Vorschlags.';
 $string['privacy:metadata:local_assignmentaifeedback_error'] = 'Der letzte fehlgeschlagene Bewertungslauf pro Abgabe. Er wird Dozierenden angezeigt, bis ein Lauf gelingt.';

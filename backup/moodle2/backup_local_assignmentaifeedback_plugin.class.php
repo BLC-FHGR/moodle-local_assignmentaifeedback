@@ -52,6 +52,9 @@ class backup_local_assignmentaifeedback_plugin extends backup_local_plugin {
             'auto_grade',
             'instructions_with_rubric',
             'instructions_without_rubric',
+            'student_feedback',
+            'instructions_student',
+            'student_max_runs',
             'rubricfile',
             'timecreated',
             'timemodified'

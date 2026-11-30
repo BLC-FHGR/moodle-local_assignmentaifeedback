@@ -121,8 +121,57 @@ function local_assignmentaifeedback_coursemodule_standard_elements($formwrapper,
         ]);
     }
     
+    // Direct feedback to students (formative use): the feedback is generated on every
+    // submission and shown to the student below the submission status.
+    $mform->addElement('advcheckbox', 'assignmentaifeedback_student_feedback',
+        get_string('assignmentaifeedback_student_feedback', 'local_assignmentaifeedback'));
+    $mform->addHelpButton('assignmentaifeedback_student_feedback', 'assignmentaifeedback_student_feedback',
+        'local_assignmentaifeedback');
+    $mform->setType('assignmentaifeedback_student_feedback', PARAM_INT);
+    $mform->disabledIf('assignmentaifeedback_student_feedback', 'assignmentaifeedback_enabled');
+    if ($aiconfig && isset($aiconfig->student_feedback)) {
+        $mform->setDefault('assignmentaifeedback_student_feedback', $aiconfig->student_feedback);
+    }
+
+    // AI instructions for the direct student feedback - full Moodle editor.
+    $mform->addElement('editor', 'assignmentaifeedback_instructions_student_editor',
+        get_string('assignmentaifeedback_instructions_student_field', 'local_assignmentaifeedback'),
+        ['rows' => 8],
+        ['maxfiles' => 0, 'noclean' => true, 'context' => \context_system::instance()]);
+    $mform->addHelpButton('assignmentaifeedback_instructions_student_editor',
+        'assignmentaifeedback_instructions_student_field', 'local_assignmentaifeedback');
+    $mform->disabledIf('assignmentaifeedback_instructions_student_editor', 'assignmentaifeedback_enabled');
+    $mform->hideIf('assignmentaifeedback_instructions_student_editor', 'assignmentaifeedback_student_feedback', 'notchecked');
+    if ($aiconfig && !empty($aiconfig->instructions_student)) {
+        $mform->setDefault('assignmentaifeedback_instructions_student_editor', [
+            'text'   => $aiconfig->instructions_student,
+            'format' => FORMAT_HTML,
+        ]);
+    } else {
+        $default = get_config('local_assignmentaifeedback', 'default_instructions_student');
+        $mform->setDefault('assignmentaifeedback_instructions_student_editor', [
+            'text'   => (string)$default,
+            'format' => FORMAT_HTML,
+        ]);
+    }
+
+    // Maximum number of feedback runs per student.
+    $maxrunsoptions = [0 => get_string('student_max_runs_unlimited', 'local_assignmentaifeedback')];
+    foreach ([1, 2, 3, 5, 10, 20] as $runs) {
+        $maxrunsoptions[$runs] = $runs;
+    }
+    $mform->addElement('select', 'assignmentaifeedback_student_max_runs',
+        get_string('assignmentaifeedback_student_max_runs', 'local_assignmentaifeedback'), $maxrunsoptions);
+    $mform->addHelpButton('assignmentaifeedback_student_max_runs', 'assignmentaifeedback_student_max_runs',
+        'local_assignmentaifeedback');
+    $mform->setType('assignmentaifeedback_student_max_runs', PARAM_INT);
+    $mform->disabledIf('assignmentaifeedback_student_max_runs', 'assignmentaifeedback_enabled');
+    $mform->hideIf('assignmentaifeedback_student_max_runs', 'assignmentaifeedback_student_feedback', 'notchecked');
+    $mform->setDefault('assignmentaifeedback_student_max_runs',
+        ($aiconfig && isset($aiconfig->student_max_runs)) ? (int)$aiconfig->student_max_runs : 5);
+
     // Rubric file upload
-    $mform->addElement('filemanager', 'assignmentaifeedback_rubric', 
+    $mform->addElement('filemanager', 'assignmentaifeedback_rubric',
         get_string('assignmentaifeedback_rubric', 'local_assignmentaifeedback'), 
         null,
         array(
@@ -240,6 +289,16 @@ function local_assignmentaifeedback_coursemodule_edit_post_actions($data, $cours
     } else {
         $record->instructions_without_rubric = '';
     }
+    $record->student_feedback = !empty($data->assignmentaifeedback_student_feedback) ? 1 : 0;
+    if (isset($data->assignmentaifeedback_instructions_student_editor)) {
+        $record->instructions_student = is_array($data->assignmentaifeedback_instructions_student_editor)
+            ? $data->assignmentaifeedback_instructions_student_editor['text']
+            : $data->assignmentaifeedback_instructions_student_editor;
+    } else {
+        $record->instructions_student = '';
+    }
+    $record->student_max_runs = isset($data->assignmentaifeedback_student_max_runs)
+        ? max(0, (int)$data->assignmentaifeedback_student_max_runs) : 0;
     $record->timemodified = time();
     
     if ($config) {
@@ -297,12 +356,21 @@ function local_assignmentaifeedback_before_footer() {
     // button has nothing left to trigger and is not offered. The single grading page keeps
     // loading its module: the side panel displays the suggestion the automatic run produced,
     // and the single button reappears there when that run cannot be relied on (outdated
-    // suggestion or failed run).
-    $autograde = !empty($config->auto_grade);
+    // suggestion or failed run). Direct student feedback also runs on every submission.
+    $autograde = !empty($config->auto_grade) || !empty($config->student_feedback);
 
     // Check capability
     $context = context_module::instance($cm->id);
     if (!has_capability('local/assignmentaifeedback:grade', $context)) {
+        // Students: the AI feedback row below their submission status, where the
+        // assignment sends the feedback directly to them.
+        if (!empty($config->student_feedback) && $PAGE->pagetype === 'mod-assign-view'
+                && has_capability('local/assignmentaifeedback:viewownfeedback', $context)) {
+            $action = optional_param('action', '', PARAM_ALPHA);
+            if ($action === '' || $action === 'view') {
+                local_assignmentaifeedback_init_student_view($cm, $context, $config);
+            }
+        }
         return '';
     }
     
@@ -345,6 +413,7 @@ function local_assignmentaifeedback_before_footer() {
             'applyfailed'     => get_string('js_panel_apply_failed', 'local_assignmentaifeedback'),
             'queued'          => get_string('js_queued', 'local_assignmentaifeedback'),
             'pendingtimeout'  => get_string('js_pending_timeout', 'local_assignmentaifeedback'),
+            'studentvisible'  => get_string('js_panel_student', 'local_assignmentaifeedback'),
         ];
 
         $feedbackurl = new moodle_url('/local/assignmentaifeedback/get_feedback.php', ['id' => $cm->id]);
@@ -385,6 +454,72 @@ function local_assignmentaifeedback_before_footer() {
     }
     
     return '';
+}
+
+/**
+ * Load the student's AI feedback row on the assignment page.
+ *
+ * The current state is handed to the module with the page, so a finished feedback
+ * shows without a request; the module polls only while the feedback is generated.
+ *
+ * @param cm_info|stdClass $cm
+ * @param context_module $context
+ * @param stdClass $config Row from local_assignmentaifeedback_config
+ */
+function local_assignmentaifeedback_init_student_view($cm, $context, $config) {
+    global $CFG, $PAGE, $USER;
+
+    require_once($CFG->dirroot . '/mod/assign/locallib.php');
+
+    $assignment = new assign($context, $cm, get_course($cm->course));
+    $grader = new \local_assignmentaifeedback\grader($assignment, $context, $config);
+    $state = local_assignmentaifeedback_student_state($grader, $USER->id);
+
+    $url = new moodle_url('/local/assignmentaifeedback/get_own_feedback.php', ['id' => $cm->id]);
+
+    $strings = [
+        'label'        => get_string('student_feedback_label', 'local_assignmentaifeedback'),
+        'notsubmitted' => get_string('student_feedback_notsubmitted', 'local_assignmentaifeedback'),
+        'pending'      => get_string('student_feedback_pending', 'local_assignmentaifeedback'),
+        'pendinglong'  => get_string('student_feedback_pending_long', 'local_assignmentaifeedback'),
+        'stale'        => get_string('student_feedback_stale', 'local_assignmentaifeedback'),
+        'limit'        => get_string('student_feedback_limit', 'local_assignmentaifeedback', (int) $state['maxruns']),
+        'failed'       => get_string('student_feedback_failed', 'local_assignmentaifeedback'),
+        'disclaimer'   => get_string('student_feedback_disclaimer', 'local_assignmentaifeedback'),
+    ];
+
+    $PAGE->requires->js_call_amd('local_assignmentaifeedback/student_feedback', 'init', [
+        $url->out(false),
+        sesskey(),
+        $state,
+        $strings,
+    ]);
+}
+
+/**
+ * The student's feedback state as the student view consumes it.
+ *
+ * Adds 'meta': the creation time and, with a limit, the runs used, ready to show.
+ *
+ * @param \local_assignmentaifeedback\grader $grader
+ * @param int $userid
+ * @return array
+ */
+function local_assignmentaifeedback_student_state($grader, $userid) {
+    $state = $grader->get_student_state($userid);
+
+    $meta = [];
+    if (!empty($state['timemodified'])) {
+        $meta[] = get_string('student_feedback_created', 'local_assignmentaifeedback',
+            userdate($state['timemodified'], get_string('strftimedatetimeshort', 'langconfig')));
+    }
+    if ($state['maxruns'] > 0) {
+        $meta[] = get_string('student_feedback_runs', 'local_assignmentaifeedback',
+            (object) ['runs' => $state['runs'], 'max' => $state['maxruns']]);
+    }
+    $state['meta'] = implode(' · ', $meta);
+
+    return $state;
 }
 
 /**

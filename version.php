@@ -26,10 +26,10 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_assignmentaifeedback';
-$plugin->version = 2026113001;  // YYYYMMDDXX format (2026-11-30, version 01)
+$plugin->version = 2026113002;  // YYYYMMDDXX format (2026-11-30, version 02)
 $plugin->requires = 2024042200;  // Moodle 4.5
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = 'v3.5.1-fhgr';
+$plugin->release = 'v3.6.0-fhgr';
 
 // The grading requests are routed through local_ai_manager (https://github.com/bycs-lp/moodle-local_ai_manager),
 // which has to be installed separately. ANY_VERSION: any release providing \local_ai_manager\manager works.

@@ -33,6 +33,7 @@ $string['assignmentaifeedback_help'] = 'Enables AI-assisted grading support for 
 // Capabilities.
 $string['assignmentaifeedback:grade'] = 'Use AI to support grading of submissions';
 $string['assignmentaifeedback:configure'] = 'Enable AI grading for an assignment and edit its settings';
+$string['assignmentaifeedback:viewownfeedback'] = 'See the AI feedback on one\'s own submission (assignments with direct student feedback)';
 
 // Warning in the assignment form.
 $string['assignmentaifeedback_warning'] = 'AI grading notice';
@@ -99,6 +100,32 @@ $string['assignmentaifeedback_instructions_with_rubric_field_help'] = 'Instructi
 $string['assignmentaifeedback_instructions_without_rubric_field'] = 'AI instructions (without rubric)';
 $string['assignmentaifeedback_instructions_without_rubric_field_help'] = 'Instructions for the AI when no rubric is uploaded. The AI grades based on the assignment description and these instructions.';
 
+// Direct feedback to students (formative submissions).
+$string['assignmentaifeedback_student_feedback'] = 'Feedback directly to students';
+$string['assignmentaifeedback_student_feedback_help'] = 'For formative submissions, e.g. exercises in a preparation phase. After every submission the AI generates feedback in the background and shows it to the student on the assignment page in the "Submission status" table, without review by a teacher. This works for online text and file uploads alike. The feedback sets no grade.
+
+The instructions "AI instructions (feedback to students)" apply; an uploaded rubric is passed along. When the student changes the submission, new feedback is generated until the maximum number is reached. For several attempts to be possible, students must still be able to edit their submission after submitting (e.g. without "Require students to click the submit button").
+
+Requirements: a running cron and a configured account for automatic grading. Depending on cron and model, it takes a few minutes until the feedback appears.';
+$string['assignmentaifeedback_instructions_student_field'] = 'AI instructions (feedback to students)';
+$string['assignmentaifeedback_instructions_student_field_help'] = 'Instructions for the AI when the feedback goes directly to the students. They replace the two other instruction fields. Write the feedback to support learning, e.g.: name and explain errors, give hints for improvement, but no model solution. If the feedback should be in a language other than German (e.g. for English exercises), say so here.';
+$string['assignmentaifeedback_student_max_runs'] = 'Maximum number of feedbacks per student';
+$string['assignmentaifeedback_student_max_runs_help'] = 'How often a student can get new feedback by submitting. Once the number is reached, the last feedback stays visible with a notice. Runs that teachers start with the buttons do not count. The limit protects the AI quota and keeps the AI from being used as a solution generator over many attempts.';
+$string['student_max_runs_unlimited'] = 'Unlimited';
+$string['student_feedback_label'] = 'AI feedback';
+$string['student_feedback_notsubmitted'] = 'The AI feedback is generated after you submit.';
+$string['student_feedback_pending'] = 'The feedback is being generated. This can take a few minutes; this page updates by itself.';
+$string['student_feedback_pending_long'] = 'The feedback is taking longer than usual. Reload the page later.';
+$string['student_feedback_stale'] = 'The submission was changed. The feedback on the changed version is being generated; until then you see the feedback on the previous version.';
+$string['student_feedback_limit'] = 'The maximum number of feedbacks for this assignment ({$a}) has been reached. The feedback shown refers to an earlier version of the submission.';
+$string['student_feedback_failed'] = 'The feedback could not be generated. Your submission is not affected. Contact your teacher if needed.';
+$string['student_feedback_disclaimer'] = 'Generated automatically by an AI, non-binding and without effect on the grade. It may contain errors.';
+$string['student_feedback_created'] = 'Created {$a}';
+$string['student_feedback_runs'] = 'Feedback {$a->runs} of {$a->max}';
+$string['js_panel_student'] = 'This assignment shows the AI feedback directly to the students below their submission. A newly generated suggestion is visible to the student right away.';
+$string['assignmentaifeedback_instructions_student'] = 'Default instructions (feedback to students)';
+$string['assignmentaifeedback_instructions_student_desc'] = 'Default instructions for assignments that give the AI feedback directly to the students. This text is copied into new assignments.';
+
 // Global default instructions (settings page).
 $string['assignmentaifeedback_instructions_with_rubric'] = 'Default instructions (with rubric)';
 $string['assignmentaifeedback_instructions_with_rubric_desc'] = 'Default instructions for assignments that have a rubric uploaded. This text is copied into new assignments when AI grading is enabled.';
@@ -122,6 +149,8 @@ $string['prompt_framing_heading'] = 'FRAMING:';
 $string['prompt_max_points'] = 'Maximum achievable points: {$a}.';
 $string['prompt_recommendation_only'] = 'Provide a justified point recommendation. No final grade is assigned - the teacher makes the final decision.';
 $string['prompt_address_language'] = 'The feedback is addressed to the teacher, not to the student. Respond in German, in a factual, university-level register, without addressing anyone directly.';
+$string['prompt_student_formative'] = 'The feedback goes directly to the student and serves learning. It counts towards no grade; give no points and no grade unless the instructions explicitly ask for them.';
+$string['prompt_student_address'] = 'Address the student directly and formally ("Sie" in German). Respond in a factual, clear, university-level register, in German unless the instructions ask for another language.';
 
 // File / extraction notices.
 $string['file_submission_separator'] = '--- File submission content ---';
@@ -175,6 +204,7 @@ $string['privacy:metadata:local_assignmentaifeedback_feedback'] = 'AI feedback s
 $string['privacy:metadata:local_assignmentaifeedback_feedback:userid'] = 'The ID of the student whose submission the suggestion belongs to.';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:feedback'] = 'The AI-generated feedback suggestion.';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:submissionhash'] = 'A fingerprint of the submission content the suggestion was generated from, used to detect a changed submission.';
+$string['privacy:metadata:local_assignmentaifeedback_feedback:runcount'] = 'How often the student got feedback by submitting (assignments with direct student feedback).';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:timecreated'] = 'Time the suggestion was created.';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:timemodified'] = 'Time the suggestion was last updated.';
 $string['privacy:metadata:local_assignmentaifeedback_error'] = 'The last failed grading run per submission, shown to teachers until a run succeeds.';

@@ -55,7 +55,10 @@ class observer {
             }
 
             $config = $DB->get_record('local_assignmentaifeedback_config', ['assignmentid' => $cm->instance]);
-            if (!$config || empty($config->enabled) || empty($config->auto_grade)) {
+            // Direct student feedback always runs on submission, also without the
+            // "grade automatically" flag: the student waits for it.
+            if (!$config || empty($config->enabled)
+                    || (empty($config->auto_grade) && empty($config->student_feedback))) {
                 return;
             }
 
@@ -63,6 +66,13 @@ class observer {
             // submits on behalf, otherwise the acting user).
             $userid = !empty($event->relateduserid) ? $event->relateduserid : $event->userid;
             if (empty($userid)) {
+                return;
+            }
+
+            // The student used up the feedback runs this assignment allows. The task
+            // checks again, this only spares queueing a run that would be skipped.
+            if (!empty($config->student_feedback)
+                    && \local_assignmentaifeedback\grader::student_runs_exhausted($config, $cm->instance, $userid)) {
                 return;
             }
 

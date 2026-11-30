@@ -86,5 +86,31 @@ function xmldb_local_assignmentaifeedback_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026103001, 'local', 'assignmentaifeedback');
     }
 
+    if ($oldversion < 2026113002) {
+        // Direct feedback to students: the switch, its own prompt and a cap on the number
+        // of runs per student, plus the per-student run counter.
+        $table = new xmldb_table('local_assignmentaifeedback_config');
+        $fields = [
+            new xmldb_field('student_feedback', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0',
+                'instructions_without_rubric'),
+            new xmldb_field('instructions_student', XMLDB_TYPE_TEXT, null, null, null, null, null, 'student_feedback'),
+            new xmldb_field('student_max_runs', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '0',
+                'instructions_student'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        $table = new xmldb_table('local_assignmentaifeedback_feedback');
+        $field = new xmldb_field('runcount', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'submissionhash');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2026113002, 'local', 'assignmentaifeedback');
+    }
+
     return true;
 }

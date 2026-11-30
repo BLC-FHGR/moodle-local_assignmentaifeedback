@@ -13,6 +13,7 @@ Moodle-Local-Plugin, das die **Bewertung schriftlicher Hochschularbeiten** (Expo
 - **Punkteempfehlung statt Note**: Der Vorschlag wird separat gespeichert und im Feedback-Panel angezeigt; es wird **keine** Zahl in den Gradebook geschrieben
 - **Einzel- und Sammelbewertung** sowie optional **automatische Bewertung bei Abgabe** (asynchron über den Cron)
 - **Volle Kontrolle der Dozierenden** über alle KI-Ausgaben
+- Optional **Feedback direkt an Studierende** für formative Abgaben: Das Feedback erscheint nach der Abgabe ohne Prüfung durch Dozierende in der Tabelle „Abgabestatus", mit eigenem Prompt und begrenzter Anzahl Läufe
 
 ## Anforderungen
 
@@ -68,6 +69,7 @@ Doppeleinträge wiederholt werden.
 **Website-Administration → Plugins → Lokale Plugins → KI-Bewertungsassistenz**
 - **Name der KI-Assistenz** (Standard: „KI")
 - **Standard-Anweisungen (mit Raster)** und **(ohne Raster)** – werden in neue Aufgaben übernommen
+- **Standard-Anweisungen (Feedback an Studierende)** – formativer Prompt für Aufgaben mit Feedback direkt an Studierende
 - **Konto für automatische Bewertung** und **Zeitlimit für Hintergrund-Anfragen**
 - **Verarbeitung von PDF-Abgaben** (siehe unten)
 
@@ -125,6 +127,7 @@ Stimmt der zitierte letzte Satz, hat Open WebUI das ganze Dokument übergeben.
 | --- | --- | --- |
 | `local/assignmentaifeedback:grade` | Die KI auf einer Aufgabe **nutzen**: Bewertungs-Schaltflächen, Vorschlags-Panel, automatische Bewertung bei Abgabe | Dozent/in, Dozent/in ohne Bearbeitungsrecht, Manager/in |
 | `local/assignmentaifeedback:configure` | Die KI für eine Aufgabe **aktivieren** und deren Einstellungen bearbeiten (Prompts, Beurteilungsraster, automatische Bewertung) | nur Manager/in |
+| `local/assignmentaifeedback:viewownfeedback` | Das KI-Feedback zur **eigenen** Abgabe sehen, wenn die Aufgabe es direkt an Studierende gibt | Studierende |
 
 Die Trennung ist gewollt: Wer die Einstellungen bearbeitet, entscheidet, welche Abgaben mit
 welchem Prompt an den KI-Anbieter gehen. Ohne `:configure` erscheint der Abschnitt
@@ -174,6 +177,38 @@ Das Panel zeigt zusätzlich:
 ### Sammelbewertung
 In der Abgabenübersicht **„Alle mit KI bewerten"**. Es werden nur Abgaben verarbeitet, für die noch **kein** KI-Vorschlag vorliegt oder deren Vorschlag zu einer älteren Fassung der Abgabe gehört.
 
+### Feedback direkt an Studierende (formative Abgaben)
+Gedacht für Übungen, etwa in der Vorbereitungsphase: Die Studierenden geben ab und erhalten
+nach wenigen Minuten ein KI-Feedback, ohne dass Dozierende es prüfen.
+
+1. Im Abschnitt **KI-Bewertung** zusätzlich **„Feedback direkt an Studierende"** aktivieren.
+2. Die **KI-Anweisungen (Feedback an Studierende)** anpassen. Sie ersetzen die beiden
+   anderen Anweisungsfelder; ein hochgeladenes Raster wird mitgegeben. Soll das Feedback
+   z. B. auf Englisch erfolgen, gehört das in diese Anweisungen.
+3. Die **maximale Anzahl Feedbacks pro Person** wählen (Standard 5).
+4. Für mehrere Versuche müssen Studierende ihre Abgabe nach dem Abgeben noch ändern können,
+   etwa mit „Abgabe muss bestätigt werden: Nein".
+
+Ablauf:
+- Jede Abgabe (Texteingabe oder Datei) reiht einen Lauf ein, auch ohne „Automatisch bei
+  Abgabe bewerten". Ohne Abgabe-Button löst bereits das Speichern die Abgabe aus.
+- Die Studierenden sehen auf der Aufgabenseite in der Tabelle **„Abgabestatus"** eine Zeile
+  **„KI-Feedback"**: zuerst „wird erstellt" (die Seite fragt selbst nach), danach das
+  Feedback mit Hinweis „unverbindlich", Zeitpunkt und Zähler („Feedback 2 von 5"). Findet
+  das Skript die Tabelle nicht (z. B. nach einer Änderung in Moodle), erscheint das
+  Feedback als eigener Block darunter.
+- Ändern sie die Abgabe, bleibt das alte Feedback abgeschwächt sichtbar, bis das neue da ist.
+  Ist die Anzahl erreicht, wird kein neues erstellt; ein Hinweis erklärt das.
+- Nur Läufe durch Abgeben zählen. Läufe, die Dozierende über die Schaltflächen starten,
+  zählen nicht, sind für die studierende Person aber sofort sichtbar. Das Panel der
+  Dozierenden weist darauf hin.
+- Der Rahmen des Prompts wechselt: Das Feedback spricht die studierende Person mit „Sie" an,
+  vergibt keine Punkte (ausser die Anweisungen verlangen es) und ist auf Deutsch, sofern die
+  Anweisungen keine andere Sprache verlangen.
+
+Das Feedback wird vor der Anzeige mit Moodles `format_text()` bereinigt. Es setzt keine Note
+und erscheint nicht im offiziellen Feedback-Bereich.
+
 ## Funktionsweise
 
 1. Die KI liest den eingereichten Text.
@@ -186,7 +221,8 @@ In der Abgabenübersicht **„Alle mit KI bewerten"**. Es werden nur Abgaben ver
 
 - Abgabetexte werden an den im `local_ai_manager` (bzw. im Moodle-AI-Subsystem) konfigurierten KI-Anbieter übermittelt. Bei lokal gehosteten Modellen bleiben sie in der eigenen Infrastruktur. Klären Sie die Vereinbarkeit mit den Datenschutzvorgaben Ihrer Hochschule (in der Schweiz insb. revDSG) und informieren Sie die Studierenden.
 - Der `local_ai_manager` protokolliert Prompt und Antwort in `local_ai_manager_request_log` (Zugriff über Capabilities steuern).
-- Dieses Plugin speichert pro Abgabe nur den KI-Vorschlag, einen Fingerabdruck der Abgabe (SHA-1, kein Inhalt) und die Fehlermeldung des letzten fehlgeschlagenen Laufs (ohne Abgabeinhalt). Es implementiert die Moodle-Privacy-API.
+- Dieses Plugin speichert pro Abgabe nur den KI-Vorschlag, einen Fingerabdruck der Abgabe (SHA-1, kein Inhalt), die Anzahl Feedback-Läufe durch Abgeben und die Fehlermeldung des letzten fehlgeschlagenen Laufs (ohne Abgabeinhalt). Es implementiert die Moodle-Privacy-API.
+- Mit **Feedback direkt an Studierende** sehen die Studierenden die KI-Ausgabe ungeprüft. Informieren Sie sie, dass das Feedback KI-generiert ist und Fehler enthalten kann; die Anzeige trägt einen entsprechenden Hinweis.
 - Im PDF-Modus „Als Datei an Open WebUI senden" werden PDF-Dateien zu Open WebUI hochgeladen und nach der Anfrage wieder gelöscht. Wird der Prozess hart abgebrochen (z. B. Zeitlimit), kann eine Datei in Open WebUI liegen bleiben. Diese Anfragen erscheinen **nicht** im Protokoll des `local_ai_manager`.
 - Diese Version enthält **kein** Debug-Logging von Abgaben und **keinen** externen Google-Docs-Abruf (in der Ursprungsversion vorhanden, aus Datenschutzgründen entfernt).
 

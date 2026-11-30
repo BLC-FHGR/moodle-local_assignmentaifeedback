@@ -3,6 +3,30 @@
 Änderungen an der FHGR-Fassung von `local_assignmentaifeedback` (bis v2.6.0-fhgr:
 `local_aigrade`). Einträge vor v3.0.0-fhgr nennen weiterhin die damaligen Namen.
 
+## v3.6.0-fhgr - 2026-11-30
+**Optional: AI feedback directly to students.** For formative submissions such as exercises
+in a preparation phase, the feedback is shown to the student after submitting, without a
+teacher reviewing it first.
+- New per-assignment settings: "Feedback directly to students", "AI instructions
+  (feedback to students)" and "Maximum number of feedbacks per student" (default 5,
+  or unlimited). New site default for the student instructions.
+- Every submission queues a run, also without "Grade automatically on submission".
+  Moodle fires the submission event on saving when no submit button is required, so
+  online text without a submit button works too.
+- The student sees a row "AI feedback" in the submission status table on the assignment
+  page: being generated (the page polls `get_own_feedback.php`), the feedback with a
+  non-binding notice, time and run counter, feedback on an earlier version while the new
+  one is generated, limit reached, or failed. Without the table, a block below it.
+- The feedback is cleaned with `format_text()` before it is shown to the student.
+- The prompt framing switches: address the student with "Sie", no points unless the
+  instructions ask for them, German unless the instructions ask for another language.
+- Only runs triggered by submitting count against the limit (`runcount` in the feedback
+  table); runs teachers start with the buttons do not. The teacher panel notes that the
+  feedback is visible to the student.
+- New capability `local/assignmentaifeedback:viewownfeedback` (student archetype).
+- DB: `student_feedback`, `instructions_student`, `student_max_runs` in the config table,
+  `runcount` in the feedback table. Backup/restore and the privacy provider cover them.
+
 ## v3.5.1-fhgr - 2026-11-30
 **The AI feedback is framed for the teacher, not the student.** The framing line the plugin
 appends to every prompt asked the model to address the student directly (in German with
