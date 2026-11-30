@@ -3,6 +3,17 @@
 Änderungen an der FHGR-Fassung von `local_assignmentaifeedback` (bis v2.6.0-fhgr:
 `local_aigrade`). Einträge vor v3.0.0-fhgr nennen weiterhin die damaligen Namen.
 
+## v3.5.0-fhgr - 2026-11-30
+**The AI feedback panel starts collapsed.** Teachers open the suggestion deliberately
+instead of seeing it before forming their own judgement.
+- Opening a submission (also when switching to the next one) shows only the panel's
+  header bar; the toggle (⟨) expands it.
+- After the teacher starts a run with the grading button, its result (or its error) is
+  shown expanded, since they asked for it.
+- Within the same submission the panel keeps the state the teacher chose. The toggle now
+  reports its state via `aria-expanded`.
+- No database or settings changes.
+
 ## v3.4.0-fhgr - in progress
 **Optional: send PDF submissions to Open WebUI as files.** Groundwork only, the grading
 does not use the new mode yet; every PDF is still extracted in Moodle.

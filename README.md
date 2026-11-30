@@ -158,6 +158,9 @@ Dozierenden-Rollen entfernen und im Kursbereich gezielt erlauben.
 
 ### Einzelbewertung
 Abgabe öffnen → Schaltfläche **„Mit KI bewerten"**. Der Vorschlag erscheint im Panel rechts.
+Beim Öffnen einer Abgabe ist das Panel **eingeklappt**: Nur die Kopfleiste ist zu sehen, den
+Vorschlag öffnen die Dozierenden selbst über **⟨**. Ausgeklappt erscheint es nur, wenn sie den
+Lauf gerade selbst über die Schaltfläche gestartet haben.
 Mit **„Ins Feedback-Feld übernehmen"** lässt er sich in Moodles Feedback-Editor übertragen;
 gespeichert wird er nur durch die Dozierenden selbst.
 

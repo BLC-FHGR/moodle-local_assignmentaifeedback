@@ -321,10 +321,21 @@ define(['jquery'], function($) {
                 });
             };
 
+            // Collapse or expand the panel. Collapsed, only the header bar is visible.
+            var setCollapsed = function(panel, collapsed) {
+                panel.classList.toggle('assignmentaifeedback-collapsed', collapsed);
+                var toggle = panel.querySelector('.assignmentaifeedback-feedback-panel-toggle');
+                toggle.textContent = collapsed ? '⟨' : '⟩';
+                toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                // Docked: stay flush right; moved: stay where it is, inside the viewport.
+                placePanel(panel);
+            };
+
             var buildPanel = function() {
                 var panel = document.createElement('div');
                 panel.id = 'assignmentaifeedback-feedback-panel';
-                panel.className = 'assignmentaifeedback-feedback-panel';
+                // Starts collapsed: the teacher opens the suggestion deliberately.
+                panel.className = 'assignmentaifeedback-feedback-panel assignmentaifeedback-collapsed';
 
                 var header = document.createElement('div');
                 header.className = 'assignmentaifeedback-feedback-panel-header';
@@ -338,12 +349,11 @@ define(['jquery'], function($) {
                 toggle.type = 'button';
                 toggle.className = 'btn btn-sm assignmentaifeedback-feedback-panel-toggle';
                 toggle.setAttribute('aria-label', strings.panelcollapse || 'Ein-/ausklappen');
-                toggle.textContent = '⟩';
+                toggle.setAttribute('aria-controls', panel.id);
+                toggle.setAttribute('aria-expanded', 'false');
+                toggle.textContent = '⟨';
                 toggle.addEventListener('click', function() {
-                    panel.classList.toggle('assignmentaifeedback-collapsed');
-                    toggle.textContent = panel.classList.contains('assignmentaifeedback-collapsed') ? '⟨' : '⟩';
-                    // Docked: stay flush right; moved: stay where it is, inside the viewport.
-                    placePanel(panel);
+                    setCollapsed(panel, !panel.classList.contains('assignmentaifeedback-collapsed'));
                 });
 
                 header.appendChild(title);
@@ -416,7 +426,10 @@ define(['jquery'], function($) {
 
             // Show the stored suggestion and the outcome of the last grading run (a
             // get_feedback.php response), or hide the panel when there is neither.
-            var renderPanel = function(response) {
+            // 'reveal' expands the panel: only when the teacher requested the run
+            // themselves. Otherwise a newly opened submission starts collapsed
+            // ('collapse') and an update keeps the state the teacher chose (omitted).
+            var renderPanel = function(response, reveal) {
                 response = response || {};
                 var feedback = (response.feedback && !isEmptyContent(response.feedback)) ? response.feedback : '';
                 var error = response.error || '';
@@ -451,7 +464,11 @@ define(['jquery'], function($) {
                 panel.querySelector('.assignmentaifeedback-feedback-panel-toolbar').style.display = feedback ? '' : 'none';
                 panel.querySelector('.assignmentaifeedback-feedback-panel-body').innerHTML = feedback;
                 panel.style.display = '';
-                placePanel(panel);
+                if (reveal === 'expand' || reveal === 'collapse') {
+                    setCollapsed(panel, reveal === 'collapse');
+                } else {
+                    placePanel(panel);
+                }
             };
 
             // Load the stored AI feedback for a given submission and show/hide the panel.
@@ -471,10 +488,11 @@ define(['jquery'], function($) {
                         if (userid !== getUserId()) {
                             return;
                         }
-                        renderPanel(response && response.success ? response : null);
+                        // Another submission: its suggestion stays hidden until the teacher opens it.
+                        renderPanel(response && response.success ? response : null, 'collapse');
                     },
                     error: function() {
-                        renderPanel(null);
+                        renderPanel(null, 'collapse');
                     }
                 });
             };
@@ -524,7 +542,8 @@ define(['jquery'], function($) {
                             if (response && response.success && response.timemodified > since &&
                                     !isEmptyContent(response.feedback)) {
                                 loadedUserid = userid;
-                                renderPanel(response);
+                                // The teacher clicked the button for this run: show its result.
+                                renderPanel(response, 'expand');
                                 finish();
                                 return;
                             }
@@ -532,7 +551,7 @@ define(['jquery'], function($) {
                             // The run failed: show it. Keep waiting while it is retried.
                             if (response && response.success && response.error && response.errortime >= queuedat) {
                                 loadedUserid = userid;
-                                renderPanel(response);
+                                renderPanel(response, 'expand');
                                 if (!response.retrying) {
                                     finish();
                                     return;
@@ -597,7 +616,7 @@ define(['jquery'], function($) {
                                     // is written to the feedback field (advisory only).
                                     if (response.feedback) {
                                         loadedUserid = currentUserid;
-                                        renderPanel({feedback: response.feedback});
+                                        renderPanel({feedback: response.feedback}, 'expand');
                                     }
                                     btn.prop('disabled', false).text(originalText);
                                     btn.data('force-regrade', false)
