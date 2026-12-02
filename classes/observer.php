@@ -40,7 +40,7 @@ class observer {
      * @param \mod_assign\event\assessable_submitted $event
      */
     public static function submission_submitted(\core\event\base $event) {
-        global $DB;
+        global $CFG, $DB;
 
         try {
             $context = $event->get_context();
@@ -69,14 +69,30 @@ class observer {
                 return;
             }
 
-            // The student used up the feedback runs this assignment allows. The task
-            // checks again, this only spares queueing a run that would be skipped.
-            if (!empty($config->student_feedback)
-                    && \local_assignmentaifeedback\grader::student_runs_exhausted($config, $cm->instance, $userid)) {
-                return;
+            // A group (team) submission belongs to the whole group: its row carries no
+            // user, and the event names whoever pressed the button. Every member gets the
+            // suggestion (and, with direct feedback, sees it), so a run is queued for each.
+            $userids = [(int) $userid];
+            $submission = $DB->get_record('assign_submission', ['id' => $event->objectid], 'id, userid, groupid');
+            if ($submission && empty($submission->userid)) {
+                require_once($CFG->dirroot . '/mod/assign/locallib.php');
+                $assign = new \assign($context, $cm, null);
+                $members = $assign->get_submission_group_members((int) $submission->groupid, true);
+                $userids = array_map(function($member) {
+                    return (int) $member->id;
+                }, $members);
             }
 
-            \local_assignmentaifeedback\task\autograde_task::queue($cmid, $userid);
+            foreach ($userids as $memberid) {
+                // The student used up the feedback runs this assignment allows. The task
+                // checks again, this only spares queueing a run that would be skipped.
+                if (!empty($config->student_feedback)
+                        && \local_assignmentaifeedback\grader::student_runs_exhausted($config, $cm->instance, $memberid)) {
+                    continue;
+                }
+
+                \local_assignmentaifeedback\task\autograde_task::queue($cmid, $memberid);
+            }
 
         } catch (\Throwable $e) {
             // Never let AI grading interfere with the submission itself.

@@ -453,7 +453,7 @@ class grader {
         $pending     = [];
 
         foreach ($participants as $userid => $participant) {
-            $submission = $this->assignment->get_user_submission($userid, false);
+            $submission = $this->get_submission($userid);
 
             if (!$submission || $submission->status !== ASSIGN_SUBMISSION_STATUS_SUBMITTED) {
                 continue;
@@ -469,6 +469,23 @@ class grader {
         }
 
         return $pending;
+    }
+
+    /**
+     * The submission a student's AI feedback is based on.
+     *
+     * With group (team) submissions, the content and the status are on the group's
+     * submission, while the student's own row stays empty. Reading the own row there would
+     * find nothing to grade.
+     *
+     * @param int $userid The student
+     * @return \stdClass|false The submission row, or false if there is none
+     */
+    public function get_submission($userid) {
+        if (!empty($this->assignment->get_instance()->teamsubmission)) {
+            return $this->assignment->get_group_submission($userid, 0, false);
+        }
+        return $this->assignment->get_user_submission($userid, false);
     }
 
     /**
@@ -522,7 +539,7 @@ class grader {
             return $record->submissionhash !== $fingerprint;
         }
 
-        $submission = $this->assignment->get_user_submission($userid, false);
+        $submission = $this->get_submission($userid);
         return $submission && $submission->timemodified > $record->timemodified;
     }
 
@@ -539,7 +556,7 @@ class grader {
     public function get_submission_fingerprint($userid) {
         global $DB;
 
-        $submission = $this->assignment->get_user_submission($userid, false);
+        $submission = $this->get_submission($userid);
         if (!$submission) {
             return '';
         }
@@ -578,7 +595,7 @@ class grader {
 
         $content = ['text' => '', 'readable' => false];
 
-        $submission = $this->assignment->get_user_submission($userid, false);
+        $submission = $this->get_submission($userid);
         if (!$submission) {
             return $content;
         }
@@ -1055,7 +1072,7 @@ class grader {
      */
     public function get_student_state($userid) {
         $instance   = $this->assignment->get_instance();
-        $submission = $this->assignment->get_user_submission($userid, false);
+        $submission = $this->get_submission($userid);
         $record     = self::get_stored_feedback_record($instance->id, $userid);
         $max        = (int) ($this->aiconfig->student_max_runs ?? 0);
 

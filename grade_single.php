@@ -86,7 +86,7 @@ if ($action === 'grade') {
 
     // Fail fast on a submission there is nothing to grade in, rather than queueing
     // a task that can only fail out of the teacher's sight.
-    if (!$assignment->get_user_submission($userid, false)) {
+    if (!$grader->get_submission($userid)) {
         echo json_encode(['success' => false, 'error' => get_string('error_no_submission', 'local_assignmentaifeedback')]);
         die();
     }

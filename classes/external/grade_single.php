@@ -127,7 +127,7 @@ class grade_single extends external_api {
             ];
         }
 
-        if (!$assignment->get_user_submission($params['userid'], false)) {
+        if (!$grader->get_submission($params['userid'])) {
             return [
                 'success' => false,
                 'error'   => get_string('error_no_submission', 'local_assignmentaifeedback'),
