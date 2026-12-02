@@ -29,6 +29,12 @@ defined('MOODLE_INTERNAL') || die();
 class restore_local_assignmentaifeedback_plugin extends restore_local_plugin {
 
     /**
+     * @var stdClass[] Config rows read from the backup, written once the module exists.
+     *  Declared because PHP 8.2 deprecates creating properties dynamically.
+     */
+    protected array $assignmentaifeedback_configs = [];
+
+    /**
      * Define the structure for restoring the plugin data
      *
      * @return array of restore_path_element
@@ -56,10 +62,6 @@ class restore_local_assignmentaifeedback_plugin extends restore_local_plugin {
         $oldid = $data->id;
         
         // Store data temporarily - we'll process it after the module is fully restored
-        if (!isset($this->assignmentaifeedback_configs)) {
-            $this->assignmentaifeedback_configs = [];
-        }
-        
         $this->assignmentaifeedback_configs[] = $data;
         
         //error_log('AI Grade Restore Debug - Stored config for later processing, old ID: ' . $oldid);
