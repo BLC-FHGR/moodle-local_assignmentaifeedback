@@ -85,7 +85,7 @@ function local_assignmentaifeedback_coursemodule_standard_elements($formwrapper,
     $mform->addElement('editor', 'assignmentaifeedback_instructions_with_rubric_editor',
         get_string('assignmentaifeedback_instructions_with_rubric_field', 'local_assignmentaifeedback'),
         ['rows' => 8],
-        ['maxfiles' => 0, 'noclean' => true, 'context' => \context_system::instance()]);
+        ['maxfiles' => 0, 'context' => \context_system::instance()]);
     $mform->addHelpButton('assignmentaifeedback_instructions_with_rubric_editor', 'assignmentaifeedback_instructions_with_rubric_field', 'local_assignmentaifeedback');
     $mform->disabledIf('assignmentaifeedback_instructions_with_rubric_editor', 'assignmentaifeedback_enabled');
     if ($aiconfig && !empty($aiconfig->instructions_with_rubric)) {
@@ -105,7 +105,7 @@ function local_assignmentaifeedback_coursemodule_standard_elements($formwrapper,
     $mform->addElement('editor', 'assignmentaifeedback_instructions_without_rubric_editor',
         get_string('assignmentaifeedback_instructions_without_rubric_field', 'local_assignmentaifeedback'),
         ['rows' => 8],
-        ['maxfiles' => 0, 'noclean' => true, 'context' => \context_system::instance()]);
+        ['maxfiles' => 0, 'context' => \context_system::instance()]);
     $mform->addHelpButton('assignmentaifeedback_instructions_without_rubric_editor', 'assignmentaifeedback_instructions_without_rubric_field', 'local_assignmentaifeedback');
     $mform->disabledIf('assignmentaifeedback_instructions_without_rubric_editor', 'assignmentaifeedback_enabled');
     if ($aiconfig && !empty($aiconfig->instructions_without_rubric)) {
@@ -137,7 +137,7 @@ function local_assignmentaifeedback_coursemodule_standard_elements($formwrapper,
     $mform->addElement('editor', 'assignmentaifeedback_instructions_student_editor',
         get_string('assignmentaifeedback_instructions_student_field', 'local_assignmentaifeedback'),
         ['rows' => 8],
-        ['maxfiles' => 0, 'noclean' => true, 'context' => \context_system::instance()]);
+        ['maxfiles' => 0, 'context' => \context_system::instance()]);
     $mform->addHelpButton('assignmentaifeedback_instructions_student_editor',
         'assignmentaifeedback_instructions_student_field', 'local_assignmentaifeedback');
     $mform->disabledIf('assignmentaifeedback_instructions_student_editor', 'assignmentaifeedback_enabled');

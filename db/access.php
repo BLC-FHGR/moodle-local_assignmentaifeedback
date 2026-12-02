@@ -27,8 +27,11 @@ defined('MOODLE_INTERNAL') || die();
 $capabilities = [
     // Use the AI on an assignment that already has it switched on: the grading buttons,
     // the feedback panel and the automatic grading on submission.
+    //
+    // RISK_PERSONAL: it sends students' submissions to the AI provider and shows the AI's
+    // analysis of them.
     'local/assignmentaifeedback:grade' => [
-        'riskbitmask' => RISK_SPAM,
+        'riskbitmask' => RISK_SPAM | RISK_PERSONAL,
         'captype' => 'write',
         'contextlevel' => CONTEXT_MODULE,
         'archetypes' => [
