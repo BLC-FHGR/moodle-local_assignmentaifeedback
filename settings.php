@@ -92,10 +92,21 @@ if ($hassiteconfig) {
         ''
     ));
 
+    // The Open WebUI client follows local_ai_manager's "Verify SSL certificates", as the
+    // requests local_ai_manager sends itself do. Submission files are uploaded through it,
+    // so the setting page says when that verification is off (a stored '0'; false means
+    // local_ai_manager is not installed).
+    $pdfmodedesc = get_string('setting_pdfmode_desc', 'local_assignmentaifeedback');
+    if (get_config('local_ai_manager', 'verifyssl') === '0'
+            && get_config('local_assignmentaifeedback', 'pdfmode') === 'openwebui') {
+        $pdfmodedesc .= '<div class="alert alert-warning mt-2 mb-0">'
+            . get_string('setting_pdfmode_noverifyssl', 'local_assignmentaifeedback') . '</div>';
+    }
+
     $settings->add(new admin_setting_configselect(
         'local_assignmentaifeedback/pdfmode',
         get_string('setting_pdfmode', 'local_assignmentaifeedback'),
-        get_string('setting_pdfmode_desc', 'local_assignmentaifeedback'),
+        $pdfmodedesc,
         'text',
         [
             'text'      => get_string('pdfmode_text', 'local_assignmentaifeedback'),
