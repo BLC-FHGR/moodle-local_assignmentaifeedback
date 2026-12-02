@@ -690,13 +690,22 @@ class grader {
             $parts[] = $rubric_text;
         }
 
-        // The student submission to be assessed.
-        $parts[] = get_string('student_submission_label', 'local_assignmentaifeedback') . "\n" . $submission_text;
+        // The student submission to be assessed. It is untrusted: a student can write
+        // instructions into it, also invisibly (white text in a PDF, hidden runs in a
+        // DOCX), to steer the recommendation. It is therefore enclosed in markers carrying
+        // a random token the student cannot know in advance, so the submission cannot
+        // close the block and continue as part of the instructions, and the framing below
+        // tells the model to treat the block as data only.
+        $token = strtoupper(bin2hex(random_bytes(8)));
+        $submission_text = str_replace($token, '', $submission_text);
+        $parts[] = get_string('student_submission_label', 'local_assignmentaifeedback') . "\n"
+            . '<<<BEGIN ' . $token . ">>>\n" . $submission_text . "\n<<<END " . $token . '>>>';
 
         // Neutral framing. It depends on who reads the feedback: the teacher (a point
         // recommendation for their own judgement) or the student (formative feedback that
-        // counts towards no grade).
-        $framing = get_string('prompt_framing_heading', 'local_assignmentaifeedback') . "\n";
+        // counts towards no grade). The submission is data in either case.
+        $framing  = get_string('prompt_framing_heading', 'local_assignmentaifeedback') . "\n";
+        $framing .= "- " . get_string('prompt_submission_is_data', 'local_assignmentaifeedback', $token) . "\n";
         if ($this->is_student_feedback()) {
             $framing .= "- " . get_string('prompt_student_formative', 'local_assignmentaifeedback') . "\n";
             $framing .= "- " . get_string('prompt_student_address', 'local_assignmentaifeedback');
