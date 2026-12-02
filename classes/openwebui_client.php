@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Client for the Open WebUI file and chat API.
+ * Client for the Open WebUI file API.
  *
  * @package    local_assignmentaifeedback
  * @copyright  2026 Anpassung Hochschulkontext FH Graubünden
@@ -30,11 +30,14 @@ global $CFG;
 require_once($CFG->libdir . '/filelib.php');
 
 /**
- * Sends PDF submission files to Open WebUI as files instead of extracted text.
+ * Lets Open WebUI extract the text of submission files (upload, wait, fetch, delete).
+ *
+ * The grading request itself still goes through local_ai_manager with the text in
+ * the prompt; Open WebUI only replaces the extraction in Moodle.
  *
  * Endpoint, API key and model are taken from the local_ai_manager tool assigned to
  * the configured purpose, and the access checks local_ai_manager runs before each
- * of its own requests are repeated here (see from_ai_manager()). The requests
+ * of its own requests are repeated here (see from_ai_manager()). The file requests
  * themselves go to Open WebUI directly: local_ai_manager has no way to pass files,
  * so they are neither logged nor counted there.
  *
@@ -241,43 +244,21 @@ class openwebui_client {
     }
 
     /**
-     * Send a chat request with uploaded files attached in full.
+     * Get the text Open WebUI extracted from a processed file.
      *
-     * 'context' => 'full' makes Open WebUI pass the whole extracted document to the
-     * model instead of the excerpts retrieval would pick.
+     * The text is put into the prompt like any other submission text. Attaching the
+     * file to a chat request instead would wrap it in Open WebUI's RAG template, whose
+     * own rules (citations, no tags in the answer) collide with the grading prompt.
      *
-     * @param string $systemprompt System message, '' for none
-     * @param string $usercontent User message
-     * @param string[] $fileids Open WebUI file IDs
-     * @return string The generated text
+     * @param string $fileid
+     * @return string The extracted text, '' when Open WebUI found none
      */
-    public function chat(string $systemprompt, string $usercontent, array $fileids): string {
-        $messages = [];
-        if ($systemprompt !== '') {
-            $messages[] = ['role' => 'system', 'content' => $systemprompt];
+    public function get_file_content(string $fileid): string {
+        $response = $this->request('content', 'get', '/api/v1/files/' . rawurlencode($fileid) . '/data/content');
+        if (!array_key_exists('content', $response)) {
+            throw $this->error('content', get_string('error_openwebui_badresponse', 'local_assignmentaifeedback'));
         }
-        $messages[] = ['role' => 'user', 'content' => $usercontent];
-
-        $files = [];
-        foreach ($fileids as $fileid) {
-            $files[] = ['type' => 'file', 'id' => $fileid, 'context' => 'full'];
-        }
-
-        $payload = [
-            'model'    => $this->model,
-            'stream'   => false,
-            'messages' => $messages,
-        ];
-        if ($files) {
-            $payload['files'] = $files;
-        }
-
-        $response = $this->request('chat', 'post', self::CHAT_PATH, json_encode($payload));
-        $content = $response['choices'][0]['message']['content'] ?? null;
-        if (!is_string($content) || trim($content) === '') {
-            throw $this->error('chat', get_string('error_openwebui_badresponse', 'local_assignmentaifeedback'));
-        }
-        return $content;
+        return (string) $response['content'];
     }
 
     /**

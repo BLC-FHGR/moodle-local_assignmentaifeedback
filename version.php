@@ -26,7 +26,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_assignmentaifeedback';
-$plugin->version = 2026120201;  // YYYYMMDDXX format (2026-12-02, version 01)
+$plugin->version = 2026120202;  // YYYYMMDDXX format (2026-12-02, version 02)
 $plugin->requires = 2024042200;  // Moodle 4.5
 $plugin->maturity = MATURITY_STABLE;
 $plugin->release = 'v3.7.0-fhgr';

@@ -4,16 +4,20 @@
 `local_aigrade`). Einträge vor v3.0.0-fhgr nennen weiterhin die damaligen Namen.
 
 ## v3.7.0-fhgr - 2026-12-02
-**Submission files can go to Open WebUI as files, and unreadable files stop the run.**
+**Open WebUI can extract submission files, and unreadable files stop the run.**
 Previously a PDF that `pdftotext` could not read reached the AI as the placeholder line
 "PDF rubric: <file name>", so the model graded an empty submission.
-- The setting `pdfmode` ("Processing of file submissions") now takes effect. With "Send as
-  file to Open WebUI", PDF, DOCX and PPTX files of a submission are uploaded to Open WebUI,
-  processed there with its configured engine and attached to the chat request in full
-  (`context: "full"`); the prompt names each file with a note that it is attached. The
-  files are deleted afterwards, also when the request fails. Submissions without such
-  files, the rubric, online text and other file types still go through Moodle and the
-  selected backend.
+- The setting `pdfmode` ("Processing of file submissions") now takes effect. With "Let
+  Open WebUI extract the text", PDF, DOCX and PPTX files of a submission are uploaded to
+  Open WebUI, processed there with its configured engine, their text is fetched
+  (`/api/v1/files/{id}/data/content`) and the files are deleted again, also when a step
+  fails. The text goes into the prompt like any other submission text, and the grading
+  request goes through Local AI Manager as before. Attaching the files to a chat request
+  instead was tried first and dropped: Open WebUI then wraps the document in its RAG
+  template, whose rules (citations `[1]`, no tags in the answer, own knowledge allowed)
+  collide with the grading prompt and its HTML output.
+- `openwebui_client::get_file_content()` replaces `chat()`. `cli/test_openwebui.php`
+  prints the start and end of the extracted text instead of asking the model.
 - A rubric or submission file that yields no text stops the run before the AI is asked,
   with its own message: `pdftotext` missing (`exec()` disabled or exit code 127), a PDF
   without a text layer (e.g. scanned pages), or a file that cannot be read or is empty
@@ -23,10 +27,10 @@ Previously a PDF that `pdftotext` could not read reached the AI as the placehold
 - A queued run for an assignment that was deleted in the meantime (course module with
   `deletioninprogress`) is skipped. Previously it failed with "Invalid course module ID"
   and Moodle retried it again and again.
-- Strings: new `file_attached`, `error_pdftotext_missing`, `error_pdf_notext`,
-  `error_file_unreadable`; removed the unused `pdf_rubric_fallback`,
-  `extraction_unavailable`, `extraction_error`, `rubric_parse_error`. The `pdfmode`
-  setting and the Open WebUI processing errors now speak of files, not PDF files.
+- Strings: new `error_pdftotext_missing`, `error_pdf_notext`, `error_file_unreadable`;
+  removed the unused `pdf_rubric_fallback`, `extraction_unavailable`, `extraction_error`,
+  `rubric_parse_error`. The `pdfmode` setting and the Open WebUI processing errors now
+  speak of files, not PDF files; the Open WebUI option is renamed.
 - No database changes.
 
 ## v3.6.0-fhgr - 2026-11-30

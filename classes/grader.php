@@ -52,6 +52,9 @@ class grader {
     /** @var \stdClass The AI config */
     private $aiconfig;
 
+    /** @var openwebui_client|null Created on the first file Open WebUI extracts */
+    private $openwebuiclient = null;
+
     /**
      * Constructor
      *
@@ -107,12 +110,8 @@ class grader {
 
             $max_grade = $this->get_max_grade();
 
-            $prompt = $this->build_prompt($instructions, $rubric_text, $content['text'], $max_grade);
-            // Files Open WebUI reads itself go there as attachments, everything else
-            // through the configured backend.
-            $feedback = $content['files']
-                ? $this->call_openwebui($prompt, $content['files'])
-                : $this->call_ai_service($prompt);
+            $prompt   = $this->build_prompt($instructions, $rubric_text, $content['text'], $max_grade);
+            $feedback = $this->call_ai_service($prompt);
 
             if ($feedback) {
                 $this->save_feedback($userid, $feedback, $fingerprint, $countrun);
@@ -440,20 +439,20 @@ class grader {
     /**
      * Collect what the AI gets to see of a submission: online text and files.
      *
-     * Files are extracted in Moodle, except in the Open WebUI file mode: there, the
-     * types Open WebUI reads itself are returned as files to attach, and the text only
-     * names them at their place in the submission.
+     * Files are extracted in Moodle, except in the Open WebUI file mode: there, Open
+     * WebUI extracts the types in OPENWEBUI_FILE_TYPES. Either way the text ends up in
+     * the prompt.
      *
      * @param int $userid
-     * @return array 'text' (string) for the prompt, 'files' (\stored_file[]) to attach,
-     *  'readable' (bool) whether any content reaches the AI at all, as opposed to notes
-     *  on unsupported files only
+     * @return array 'text' (string) for the prompt, 'readable' (bool) whether any
+     *  content reaches the AI at all, as opposed to notes on unsupported files only
      * @throws local\unreadable_file_exception When a submitted file cannot be read
+     * @throws \moodle_exception When Open WebUI cannot be reached or fails
      */
     private function get_submission_content($userid) {
         global $DB;
 
-        $content = ['text' => '', 'files' => [], 'readable' => false];
+        $content = ['text' => '', 'readable' => false];
 
         $submission = $this->assignment->get_user_submission($userid, false);
         if (!$submission) {
@@ -474,24 +473,23 @@ class grader {
         $files = $fs->get_area_files($this->context->id, 'assignsubmission_file',
             'submission_files', $submission->id, 'filename', false);
 
-        $attach    = $this->sends_files_to_openwebui();
-        $fileparts = [];
+        $useopenwebui = $this->extracts_files_with_openwebui();
+        $fileparts    = [];
 
         foreach ($files as $file) {
             $filename  = $file->get_filename();
             $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
 
-            if ($attach && in_array($extension, self::OPENWEBUI_FILE_TYPES, true)) {
-                $content['files'][]  = $file;
-                $content['readable'] = true;
-                $file_content = get_string('file_attached', 'local_assignmentaifeedback');
+            if ($useopenwebui && in_array($extension, self::OPENWEBUI_FILE_TYPES, true)) {
+                $file_content = $this->extract_with_openwebui($file);
             } else {
                 $file_content = $this->extract_submission_file($file, $extension);
-                if ($file_content === null) {
-                    $file_content = get_string('unsupported_file_type', 'local_assignmentaifeedback', $filename);
-                } else {
-                    $content['readable'] = true;
-                }
+            }
+
+            if ($file_content === null) {
+                $file_content = get_string('unsupported_file_type', 'local_assignmentaifeedback', $filename);
+            } else {
+                $content['readable'] = true;
             }
 
             $fileparts[] = "--- " . get_string('file_label', 'local_assignmentaifeedback', $filename) . " ---\n"
@@ -537,18 +535,56 @@ class grader {
     }
 
     /**
-     * Whether submission files of the types in OPENWEBUI_FILE_TYPES go to Open WebUI as
-     * files instead of being extracted in Moodle.
+     * Whether Open WebUI extracts submission files of the types in OPENWEBUI_FILE_TYPES
+     * instead of Moodle.
      *
      * The mode needs the Local AI Manager backend: the Open WebUI endpoint is taken from
      * the tool assigned there. With the core AI subsystem the setting has no effect.
      *
      * @return bool
      */
-    private function sends_files_to_openwebui() {
+    private function extracts_files_with_openwebui() {
         $backend = get_config('local_assignmentaifeedback', 'ai_backend');
         $isaimanager = ($backend === false || $backend === '' || $backend === 'ai_manager');
         return $isaimanager && get_config('local_assignmentaifeedback', 'pdfmode') === 'openwebui';
+    }
+
+    /**
+     * Let Open WebUI extract the text of a submission file.
+     *
+     * The file is uploaded, processed with the engine configured in Open WebUI, its text
+     * fetched and the file deleted again, also when a step fails. The text then goes into
+     * the prompt like any other submission text.
+     *
+     * @param \stored_file $file
+     * @return string The extracted text
+     * @throws local\unreadable_file_exception When Open WebUI finds no text in the file
+     * @throws \moodle_exception When Open WebUI cannot be reached or fails
+     */
+    private function extract_with_openwebui($file) {
+        if ($this->openwebuiclient === null) {
+            $this->openwebuiclient = openwebui_client::from_ai_manager($this->get_ai_manager_purpose(), $this->context);
+        }
+        $client = $this->openwebuiclient;
+
+        $fileid = $client->upload_file($file);
+        try {
+            $client->wait_until_processed($fileid);
+            $text = $client->get_file_content($fileid);
+        } finally {
+            try {
+                $client->delete_file($fileid);
+            } catch (\Exception $e) {
+                // The feedback does not depend on it; the file stays in Open WebUI.
+                debugging('local_assignmentaifeedback: could not delete file ' . $fileid
+                    . ' in Open WebUI: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
+        }
+
+        if (trim($text) === '') {
+            throw new local\unreadable_file_exception('error_file_unreadable', $file->get_filename());
+        }
+        return $text;
     }
 
     /**
@@ -704,16 +740,23 @@ class grader {
     }
 
     /**
+     * The local_ai_manager purpose the requests run under.
+     *
+     * @return string
+     */
+    private function get_ai_manager_purpose() {
+        $purpose = get_config('local_assignmentaifeedback', 'ai_manager_purpose');
+        return empty($purpose) ? 'feedback' : (string) $purpose;
+    }
+
+    /**
      * Send the prompt through the local_ai_manager plugin.
      *
      * @param string $prompt
      * @return string The generated content
      */
     private function call_ai_manager($prompt) {
-        $purpose = get_config('local_assignmentaifeedback', 'ai_manager_purpose');
-        if (empty($purpose)) {
-            $purpose = 'feedback';
-        }
+        $purpose = $this->get_ai_manager_purpose();
 
         try {
             $aimanager = new \local_ai_manager\manager($purpose);
@@ -733,53 +776,6 @@ class grader {
             $message = 'HTTP ' . $response->get_code();
         }
         throw new \Exception(get_string('ai_error', 'local_assignmentaifeedback', $message));
-    }
-
-    /**
-     * Send the prompt to Open WebUI with submission files attached in full.
-     *
-     * Open WebUI extracts the files with its own configured engine. Endpoint, API key
-     * and model come from the local_ai_manager tool of the configured purpose, after
-     * the same access checks local_ai_manager runs (see openwebui_client). The files
-     * are deleted in Open WebUI afterwards, also when the request fails.
-     *
-     * @param string $prompt
-     * @param \stored_file[] $files
-     * @return string The generated content
-     */
-    private function call_openwebui($prompt, array $files) {
-        $purpose = get_config('local_assignmentaifeedback', 'ai_manager_purpose');
-        if (empty($purpose)) {
-            $purpose = 'feedback';
-        }
-
-        $client  = null;
-        $fileids = [];
-
-        try {
-            $client = openwebui_client::from_ai_manager($purpose, $this->context);
-
-            foreach ($files as $file) {
-                $fileids[] = $client->upload_file($file);
-                $client->wait_until_processed(end($fileids));
-            }
-
-            return $client->chat('', $prompt, $fileids);
-
-        } catch (\Exception $e) {
-            throw new \Exception(get_string('ai_error', 'local_assignmentaifeedback', $e->getMessage()));
-
-        } finally {
-            foreach ($fileids as $fileid) {
-                try {
-                    $client->delete_file($fileid);
-                } catch (\Exception $e) {
-                    // The feedback does not depend on it; the file stays in Open WebUI.
-                    debugging('local_assignmentaifeedback: could not delete file ' . $fileid
-                        . ' in Open WebUI: ' . $e->getMessage(), DEBUG_DEVELOPER);
-                }
-            }
-        }
     }
 
     /**

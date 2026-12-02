@@ -88,14 +88,16 @@ Beachten Sie die Datenschutzvorgaben Ihrer Hochschule (siehe unten).
 ### Datei-Abgaben über Open WebUI
 
 Standardmässig liest Moodle den Text von Datei-Abgaben selbst aus (PDF mit `pdftotext`).
-Alternativ lädt der Modus **„Als Datei an Open WebUI senden"** jede **PDF-, DOCX- und
-PPTX-Datei** einer Abgabe zu Open WebUI hoch. Open WebUI extrahiert den Inhalt mit der dort
-konfigurierten Engine (Standard-Loader, Docling, Tika, OCR …) und übergibt das ganze
-Dokument an das Modell (`context: "full"` pro Datei); danach werden die Dateien gelöscht,
-auch wenn die Anfrage fehlschlägt. Im Prompt steht an der Stelle der Datei nur ein Hinweis,
-dass sie als Dokument angehängt ist. Beurteilungsraster, Onlinetext und andere Dateitypen
-(TXT, ODT, DOC, PPT) werden immer in Moodle extrahiert; eine Abgabe ohne solche Dateien
-geht wie bisher über den `local_ai_manager`.
+Alternativ lädt der Modus **„Text von Open WebUI extrahieren lassen"** jede **PDF-, DOCX-
+und PPTX-Datei** einer Abgabe zu Open WebUI hoch, lässt den Inhalt mit der dort
+konfigurierten Engine auslesen (Standard-Loader, Docling, Tika, OCR …), holt den Text über
+`/api/v1/files/{id}/data/content` zurück und löscht die Datei wieder, auch wenn ein Schritt
+fehlschlägt. Der Text steht danach im Prompt wie jeder andere Abgabetext, und die
+Bewertungsanfrage läuft wie gewohnt über den `local_ai_manager` (mit Protokoll und
+Kontingent). Die **RAG-Vorlage** von Open WebUI ist nicht beteiligt: Ihre Regeln
+(Quellenangaben `[1]`, keine Tags in der Antwort) kämen sonst dem Bewertungsprompt in die
+Quere. Beurteilungsraster, Onlinetext und andere Dateitypen (TXT, ODT, DOC, PPT) werden
+immer in Moodle extrahiert.
 
 Wie viel Struktur (Überschriften, Tabellen, Kursivschrift) beim Modell ankommt, bestimmt
 die Engine in Open WebUI, nicht das Plugin. Der Standard-Loader liefert etwa reinen Text
@@ -106,25 +108,24 @@ Voraussetzungen:
   ausgeblendet und ohne Wirkung.
 - Das KI-Tool, das dem gewählten Purpose zugewiesen ist, nutzt den **ChatGPT-Connector**
   (ohne Azure) mit einem Open-WebUI-Endpunkt, der auf `/api/chat/completions` endet.
-  **Endpunkt, API-Schlüssel und Modell** werden aus diesem Tool übernommen, für die Rolle
-  des Kontos, unter dem der Lauf läuft. Es gibt keine eigenen Zugangsdaten im Plugin.
-- Vor jeder Anfrage gelten dieselben Prüfungen wie im `local_ai_manager` (Capability,
-  Tenant, Sperre, bestätigte Nutzungsbedingungen, Kurs-Scope, Kontingent). Die Anfragen
-  selbst gehen aber **direkt** an Open WebUI: Sie werden im `local_ai_manager` weder
-  protokolliert noch gezählt.
-- Open WebUI fügt den Dateiinhalt über sein **RAG-Template** ein, das eigene Anweisungen
-  enthalten kann (z. B. Quellenangaben). Prüfen unter *Admin-Bereich → Einstellungen →
-  Dokumente*. Ignoriert eine ältere Open-WebUI-Version `context: "full"`, dort
-  „Bypass Embedding and Retrieval" aktivieren.
+  **Endpunkt und API-Schlüssel** werden aus diesem Tool übernommen, für die Rolle des
+  Kontos, unter dem der Lauf läuft. Es gibt keine eigenen Zugangsdaten im Plugin.
+- Vor dem Hochladen gelten dieselben Prüfungen wie im `local_ai_manager` (Capability,
+  Tenant, Sperre, bestätigte Nutzungsbedingungen, Kurs-Scope, Kontingent). Hochladen,
+  Auslesen und Löschen gehen **direkt** an Open WebUI und werden im `local_ai_manager`
+  weder protokolliert noch gezählt.
+- Liegt Open WebUI auf einer internen Adresse oder einem anderen Port als 80/443, muss es
+  unter *Website-Administration → Allgemein → Sicherheit → HTTP-Sicherheit* erlaubt sein
+  (sonst „The URL is blocked").
 
-Verbindung testen (lädt die Datei hoch, wartet auf die Verarbeitung, fragt das Modell nach
-einer Zusammenfassung und dem letzten Satz und löscht die Datei wieder):
+Verbindung testen (lädt die Datei hoch, wartet auf die Verarbeitung, zeigt Anfang und Ende
+des ausgelesenen Texts und löscht die Datei wieder):
 
 ```bash
 sudo -u www-data php local/assignmentaifeedback/cli/test_openwebui.php --file=/pfad/test.pdf --user=<benutzername>
 ```
 
-Stimmt der zitierte letzte Satz, hat Open WebUI das ganze Dokument übergeben.
+Steht am Ende der letzte Abschnitt des Dokuments, hat Open WebUI das ganze Dokument ausgelesen.
 
 ### Rechte (Capabilities)
 
@@ -228,7 +229,7 @@ und erscheint nicht im offiziellen Feedback-Bereich.
 - Der `local_ai_manager` protokolliert Prompt und Antwort in `local_ai_manager_request_log` (Zugriff über Capabilities steuern).
 - Dieses Plugin speichert pro Abgabe nur den KI-Vorschlag, einen Fingerabdruck der Abgabe (SHA-1, kein Inhalt), die Anzahl Feedback-Läufe durch Abgeben und die Fehlermeldung des letzten fehlgeschlagenen Laufs (ohne Abgabeinhalt). Es implementiert die Moodle-Privacy-API.
 - Mit **Feedback direkt an Studierende** sehen die Studierenden die KI-Ausgabe ungeprüft. Informieren Sie sie, dass das Feedback KI-generiert ist und Fehler enthalten kann; die Anzeige trägt einen entsprechenden Hinweis.
-- Im Modus „Als Datei an Open WebUI senden" werden PDF-, DOCX- und PPTX-Dateien zu Open WebUI hochgeladen und nach der Anfrage wieder gelöscht. Wird der Prozess hart abgebrochen (z. B. Zeitlimit), kann eine Datei in Open WebUI liegen bleiben. Diese Anfragen erscheinen **nicht** im Protokoll des `local_ai_manager`.
+- Im Modus „Text von Open WebUI extrahieren lassen" werden PDF-, DOCX- und PPTX-Dateien zu Open WebUI hochgeladen und nach dem Auslesen wieder gelöscht. Wird der Prozess hart abgebrochen (z. B. Zeitlimit), kann eine Datei in Open WebUI liegen bleiben. Hochladen und Auslesen erscheinen **nicht** im Protokoll des `local_ai_manager`; die Bewertungsanfrage mit dem Text schon.
 - Diese Version enthält **kein** Debug-Logging von Abgaben und **keinen** externen Google-Docs-Abruf (in der Ursprungsversion vorhanden, aus Datenschutzgründen entfernt).
 
 ## Grenzen
