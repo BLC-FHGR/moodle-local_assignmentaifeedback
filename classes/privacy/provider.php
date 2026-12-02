@@ -261,12 +261,20 @@ class provider implements
     /**
      * Resolve the assign instance id from a module context.
      *
+     * Core hands every module context to every provider, e.g. when the retention period
+     * of a forum expires. Instance ids are only unique within one module's table, so the
+     * module has to be checked: otherwise the forum's instance id would be taken for an
+     * assignment id and the data of an unrelated assignment deleted.
+     *
      * @param context_module $context
-     * @return int|null
+     * @return int|null The assign instance id, or null if the context is not an assignment
      */
     private static function get_assignmentid_from_context(context_module $context): ?int {
         global $DB;
-        $instance = $DB->get_field('course_modules', 'instance', ['id' => $context->instanceid]);
+        $instance = $DB->get_field('course_modules', 'instance', [
+            'id' => $context->instanceid,
+            'module' => self::get_assign_moduleid(),
+        ]);
         return $instance ? (int) $instance : null;
     }
 }
