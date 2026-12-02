@@ -325,11 +325,16 @@ function local_assignmentaifeedback_coursemodule_edit_post_actions($data, $cours
 }
 
 /**
- * Hook to inject AI grading buttons into assignment grading pages
+ * Load the AI grading buttons, the feedback panel or the student's feedback row on
+ * assignment pages.
+ *
+ * Called from the \core\hook\output\before_footer_html_generation hook (see
+ * db/hooks.php and \local_assignmentaifeedback\hook_callbacks). It used to be the legacy
+ * before_footer callback, which core replaced with that hook.
  *
  * @return string Empty string (JavaScript loaded via AMD)
  */
-function local_assignmentaifeedback_before_footer() {
+function local_assignmentaifeedback_init_assign_page() {
     global $PAGE, $DB;
 
     // Only on assignment module pages
