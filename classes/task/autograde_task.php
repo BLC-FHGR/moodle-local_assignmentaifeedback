@@ -202,6 +202,9 @@ class autograde_task extends \core\task\adhoc_task {
 
             if (empty($result['success'])) {
                 $err = !empty($result['error']) ? $result['error'] : 'unknown error';
+                // Technical details are kept out of the error record the panel shows and
+                // only written to the task log, which site administrators can read.
+                $logerr = $err . (!empty($result['detail']) ? ' [' . $result['detail'] . ']' : '');
 
                 if (!empty($result['already_graded'])) {
                     mtrace('local_assignmentaifeedback autograde: userid=' . $data->userid . ' already has feedback - skipped.');
@@ -215,12 +218,12 @@ class autograde_task extends \core\task\adhoc_task {
                     $retrying = $this->get_attempts_available() > 1;
                     \local_assignmentaifeedback\grader::record_error($cm->instance, $data->userid, $err, $retrying);
                     mtrace('local_assignmentaifeedback autograde: userid=' . $data->userid
-                        . ($retrying ? ' failed, will be retried - ' : ' failed, no attempts left - ') . $err);
+                        . ($retrying ? ' failed, will be retried - ' : ' failed, no attempts left - ') . $logerr);
                     throw new \moodle_exception('error_autograde_failed', 'local_assignmentaifeedback', '', $err);
                 } else {
                     // Nothing to retry (e.g. the submission carries no readable text).
                     \local_assignmentaifeedback\grader::record_error($cm->instance, $data->userid, $err, false);
-                    mtrace('local_assignmentaifeedback autograde: userid=' . $data->userid . ' failed - ' . $err);
+                    mtrace('local_assignmentaifeedback autograde: userid=' . $data->userid . ' failed - ' . $logerr);
                 }
             } else {
                 mtrace('local_assignmentaifeedback autograde: userid=' . $data->userid . ' done.');

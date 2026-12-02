@@ -37,9 +37,11 @@ class ai_service_exception extends \moodle_exception {
     /**
      * Constructor.
      *
-     * @param string $message What the service reported
+     * @param string $message What the service reported, fit to show to the teacher
+     * @param string $detail Technical details (HTTP responses, transport errors) for the
+     *  task log only; they can name internal hosts and are never shown in the panel
      */
-    public function __construct(string $message) {
-        parent::__construct('ai_error', 'local_assignmentaifeedback', '', $message);
+    public function __construct(string $message, string $detail = '') {
+        parent::__construct('ai_error', 'local_assignmentaifeedback', '', $message, $detail);
     }
 }

@@ -143,11 +143,19 @@ class grader {
             // not help either, the file or the server setup has to change.
             return ['success' => false, 'error' => $e->getMessage()];
 
-        } catch (local\ai_service_exception | \dml_exception $e) {
-            // 'retryable': the AI service (timeout, gateway error, quota) or the database
-            // failed rather than the submission, so a later attempt may well succeed. The
-            // grading task uses this to fail the task so Moodle retries it.
-            return ['success' => false, 'error' => $e->getMessage(), 'retryable' => true];
+        } catch (local\ai_service_exception $e) {
+            // 'retryable': the AI service (timeout, gateway error, quota) failed rather than
+            // the submission, so a later attempt may well succeed. The grading task uses
+            // this to fail the task so Moodle retries it. 'error' is shown in the panel,
+            // 'detail' only goes to the task log.
+            return ['success' => false, 'error' => $e->getMessage(), 'detail' => (string) $e->debuginfo,
+                'retryable' => true];
+
+        } catch (\dml_exception $e) {
+            // The database failed; a later attempt may succeed. Its message and debug info
+            // can carry SQL, so the panel gets a generic message only.
+            return ['success' => false, 'error' => get_string('error_internal', 'local_assignmentaifeedback'),
+                'detail' => $e->getMessage() . ' ' . $e->debuginfo, 'retryable' => true];
 
         } catch (\Throwable $e) {
             // Anything else (a coding error, an unexpected exception) fails the same way
@@ -156,7 +164,8 @@ class grader {
             // waiting for a result that never comes.
             debugging('local_assignmentaifeedback: grading failed: ' . $e->getMessage(), DEBUG_DEVELOPER,
                 $e->getTrace());
-            return ['success' => false, 'error' => $e->getMessage()];
+            return ['success' => false, 'error' => get_string('error_internal', 'local_assignmentaifeedback'),
+                'detail' => get_class($e) . ': ' . $e->getMessage()];
         }
     }
 
@@ -731,7 +740,14 @@ class grader {
             throw $e;
         } catch (\moodle_exception $e) {
             // Open WebUI or the access checks of local_ai_manager (quota, lock, tool)
-            // failed: an AI service failure, which a later attempt may get past.
+            // failed: an AI service failure, which a later attempt may get past. The access
+            // checks report in words meant for users and are passed on. A failed request
+            // or processing in Open WebUI carries the raw HTTP or transport error (status,
+            // response detail, host names), which only goes to the task log.
+            if (in_array($e->errorcode, ['error_openwebui_request', 'error_openwebui_processing'], true)) {
+                throw new local\ai_service_exception(
+                    get_string('error_openwebui_failed', 'local_assignmentaifeedback'), $e->getMessage());
+            }
             throw new local\ai_service_exception($e->getMessage());
         }
 
