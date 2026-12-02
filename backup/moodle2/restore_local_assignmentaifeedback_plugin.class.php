@@ -150,5 +150,11 @@ class restore_local_assignmentaifeedback_plugin extends restore_local_plugin {
                 $this->set_mapping('local_assignmentaifeedback_config', $oldid, $newid);
             }
         }
+
+        // The rubric file, whose item id is the assignment id. This plugin's data sits in
+        // module.xml, which is restored before the assignment exists, so the file can only
+        // be mapped to the new assignment id here, once the activity is restored. After-
+        // restore methods still run before the restore's temporary tables are dropped.
+        $this->add_related_files('local_assignmentaifeedback', 'rubric', 'assign');
     }
 }

@@ -44,10 +44,10 @@ class backup_local_assignmentaifeedback_plugin extends backup_local_plugin {
         // Add it to the parent.
         $plugin->add_child($pluginwrapper);
         
-        // Define the assignmentaifeedback config element.
-        // Note: We backup the configuration but not the rubric files.
-        // Teachers will need to re-upload rubrics after restore.
+        // Define the assignmentaifeedback config element. 'assignmentid' is included because
+        // it is the item id of the rubric file (see the annotation below).
         $assignmentaifeedbackconfig = new backup_nested_element('assignmentaifeedback_config', ['id'], [
+            'assignmentid',
             'enabled',
             'auto_grade',
             'instructions_with_rubric',
@@ -66,8 +66,9 @@ class backup_local_assignmentaifeedback_plugin extends backup_local_plugin {
         // Set source to populate the data - only if this assignment has AI Grade config.
         $assignmentaifeedbackconfig->set_source_table('local_assignmentaifeedback_config', ['assignmentid' => backup::VAR_ACTIVITYID]);
         
-        // Note: Files (rubric) are NOT backed up to avoid restore complexity.
-        // Teachers must re-upload rubrics after course restore.
+        // The uploaded rubric. Without it a restored assignment would silently fall back to
+        // the prompt without rubric. Restored in after_restore_module() of the restore class.
+        $assignmentaifeedbackconfig->annotate_files('local_assignmentaifeedback', 'rubric', 'assignmentid');
         
         return $plugin;
     }
