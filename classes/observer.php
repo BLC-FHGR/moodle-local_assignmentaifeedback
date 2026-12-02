@@ -83,4 +83,50 @@ class observer {
             debugging('local_assignmentaifeedback submission observer error: ' . $e->getMessage(), DEBUG_DEVELOPER);
         }
     }
+
+    /** @var string[] Tables keyed by assignmentid; all of them are removed with the assignment. */
+    private const ASSIGNMENT_TABLES = [
+        'local_assignmentaifeedback_feedback',
+        'local_assignmentaifeedback_error',
+        'local_assignmentaifeedback_config',
+    ];
+
+    /**
+     * Remove the plugin's rows of a deleted assignment.
+     *
+     * The stored suggestions are student data. Left behind, they can no longer be found
+     * by the privacy provider (which reaches them through course_modules), so they could
+     * neither be exported nor deleted on request.
+     *
+     * @param \core\event\course_module_deleted $event
+     */
+    public static function course_module_deleted(\core\event\base $event) {
+        global $DB;
+
+        if (($event->other['modulename'] ?? '') !== 'assign' || empty($event->other['instanceid'])) {
+            return;
+        }
+        foreach (self::ASSIGNMENT_TABLES as $table) {
+            $DB->delete_records($table, ['assignmentid' => (int) $event->other['instanceid']]);
+        }
+    }
+
+    /**
+     * Remove the plugin's rows of assignments that no longer exist, after a course was emptied.
+     *
+     * Deleting a course removes its activities without a course_module_deleted event per
+     * activity, so the rows are swept by the assignments that are gone instead. This also
+     * removes rows left behind before this observer existed.
+     *
+     * @param \core\event\course_content_deleted $event
+     */
+    public static function course_content_deleted(\core\event\base $event) {
+        global $DB;
+
+        // $table is one of the constants above, never input.
+        foreach (self::ASSIGNMENT_TABLES as $table) {
+            $DB->delete_records_select($table,
+                "NOT EXISTS (SELECT 1 FROM {assign} a WHERE a.id = {{$table}}.assignmentid)");
+        }
+    }
 }

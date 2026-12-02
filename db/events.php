@@ -30,4 +30,14 @@ $observers = [
         'eventname' => '\mod_assign\event\assessable_submitted',
         'callback'  => '\local_assignmentaifeedback\observer::submission_submitted',
     ],
+    [
+        // An assignment was deleted: remove its suggestions, errors and configuration.
+        'eventname' => '\core\event\course_module_deleted',
+        'callback'  => '\local_assignmentaifeedback\observer::course_module_deleted',
+    ],
+    [
+        // A course was deleted, which removes its activities without the event above.
+        'eventname' => '\core\event\course_content_deleted',
+        'callback'  => '\local_assignmentaifeedback\observer::course_content_deleted',
+    ],
 ];
