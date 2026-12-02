@@ -3,6 +3,40 @@
 Änderungen an der FHGR-Fassung von `local_assignmentaifeedback` (bis v2.6.0-fhgr:
 `local_aigrade`). Einträge vor v3.0.0-fhgr nennen weiterhin die damaligen Namen.
 
+## v3.8.0-fhgr - 2026-12-02
+**Security review fixes (SR-01 to SR-15).** One commit per finding, `fix(security): … (SR-xx)`.
+- SR-01: the AI feedback is cleaned with `format_text()` before the teacher panel shows it.
+  A submission could make the model emit HTML or scripts that ran in the teacher's session.
+- SR-02: restoring a backup without `local/assignmentaifeedback:configure` restores the AI
+  configuration switched off (`enabled`, `auto_grade`, `student_feedback` = 0). This also
+  applies to duplicating an activity.
+- SR-03: the submission is enclosed in markers with a random token, and the prompt tells
+  the model to treat it as data only and to point out attempts to influence the grading.
+- SR-04: separate groups are enforced. Bulk grading uses the group core validates, and the
+  per-student endpoints reject students outside the user's groups.
+- SR-05: the grading button grades the student on screen, not the one the page was opened
+  for. Request parameters are built encoded from integers.
+- SR-06: the privacy provider only resolves assignment contexts. Expiring another activity
+  with the same instance id deleted an unrelated assignment's AI data.
+- SR-07: deleting an assignment or a course removes its suggestions, errors and
+  configuration, which the privacy API could no longer reach otherwise.
+- SR-08: extraction is bounded: 20 MB of XML per DOCX/PPTX/ODT file (zip bombs),
+  120 s per `pdftotext`/`docx2txt` run, 200,000 characters of submission text.
+- SR-09: **automatic runs need the setting "Account for automatic grading".** The fallback
+  to an arbitrary teacher of the course is removed; without the account the run fails with
+  a message in the panel.
+- SR-10: only AI service and database failures are retried. Other errors, including PHP
+  errors, are recorded for the panel without a retry. New `local\ai_service_exception`.
+- SR-11: one grading run per submission at a time (lock per assignment and student).
+- SR-12: the restore class declares its property (PHP 8.2 deprecation).
+- SR-13: team assignments read the group submission, and submitting queues a run for every
+  member. Each member gets their own suggestion, so a team costs one AI request per member.
+- SR-14: `local/assignmentaifeedback:grade` carries `RISK_PERSONAL`. The prompt editors no
+  longer declare `noclean`.
+- SR-15: the page JavaScript is loaded through the hook
+  `\core\hook\output\before_footer_html_generation` instead of the legacy `before_footer`
+  callback (`db/hooks.php`, `hook_callbacks`).
+
 ## v3.7.0-fhgr - 2026-12-02
 **Open WebUI can extract submission files, and unreadable files stop the run.**
 Previously a PDF that `pdftotext` could not read reached the AI as the placeholder line
