@@ -3,6 +3,20 @@
 Änderungen an der FHGR-Fassung von `local_assignmentaifeedback` (bis v2.6.0-fhgr:
 `local_aigrade`). Einträge vor v3.0.0-fhgr nennen weiterhin die damaligen Namen.
 
+## v3.8.1-fhgr - 2026-12-02
+**Security review fixes (SR-16 to SR-19).** One commit per finding, `fix(security): … (SR-xx)`.
+- SR-16: the panel no longer shows technical error details. A failed Open WebUI request or
+  processing shows `error_openwebui_failed`, database and internal errors show
+  `error_internal`; the details go to the task log only. Messages meant for users (quota,
+  access checks, unreadable files) are still shown.
+- SR-17: the setting "Processing of file submissions" warns while the Open WebUI mode is
+  selected and TLS certificate verification is off in Local AI Manager.
+- SR-18: the unused external functions `local_assignmentaifeedback_grade_bulk` and
+  `local_assignmentaifeedback_grade_single` are removed (`db/services.php`,
+  `classes/external/`). The grading modules use `grade.php` and `grade_single.php`.
+- SR-19: the rubric file is backed up and restored with the assignment. Stored suggestions
+  are still not part of the backup.
+
 ## v3.8.0-fhgr - 2026-12-02
 **Security review fixes (SR-01 to SR-15).** One commit per finding, `fix(security): … (SR-xx)`.
 - SR-01: the AI feedback is cleaned with `format_text()` before the teacher panel shows it.
