@@ -3,6 +3,32 @@
 Änderungen an der FHGR-Fassung von `local_assignmentaifeedback` (bis v2.6.0-fhgr:
 `local_aigrade`). Einträge vor v3.0.0-fhgr nennen weiterhin die damaligen Namen.
 
+## v3.7.0-fhgr - 2026-12-02
+**Submission files can go to Open WebUI as files, and unreadable files stop the run.**
+Previously a PDF that `pdftotext` could not read reached the AI as the placeholder line
+"PDF rubric: <file name>", so the model graded an empty submission.
+- The setting `pdfmode` ("Processing of file submissions") now takes effect. With "Send as
+  file to Open WebUI", PDF, DOCX and PPTX files of a submission are uploaded to Open WebUI,
+  processed there with its configured engine and attached to the chat request in full
+  (`context: "full"`); the prompt names each file with a note that it is attached. The
+  files are deleted afterwards, also when the request fails. Submissions without such
+  files, the rubric, online text and other file types still go through Moodle and the
+  selected backend.
+- A rubric or submission file that yields no text stops the run before the AI is asked,
+  with its own message: `pdftotext` missing (`exec()` disabled or exit code 127), a PDF
+  without a text layer (e.g. scanned pages), or a file that cannot be read or is empty
+  (e.g. an old `.doc`/`.ppt`). The run is not retried. New
+  `local\unreadable_file_exception`.
+- A submission with nothing but unsupported file types counts as "no submission".
+- A queued run for an assignment that was deleted in the meantime (course module with
+  `deletioninprogress`) is skipped. Previously it failed with "Invalid course module ID"
+  and Moodle retried it again and again.
+- Strings: new `file_attached`, `error_pdftotext_missing`, `error_pdf_notext`,
+  `error_file_unreadable`; removed the unused `pdf_rubric_fallback`,
+  `extraction_unavailable`, `extraction_error`, `rubric_parse_error`. The `pdfmode`
+  setting and the Open WebUI processing errors now speak of files, not PDF files.
+- No database changes.
+
 ## v3.6.0-fhgr - 2026-11-30
 **Optional: AI feedback directly to students.** For formative submissions such as exercises
 in a preparation phase, the feedback is shown to the student after submitting, without a

@@ -63,9 +63,9 @@ $string['backend_ai_manager'] = 'Local AI Manager (lokale Modelle)';
 $string['backend_core'] = 'Moodle Core AI-Subsystem';
 $string['setting_ai_manager_purpose'] = 'Local AI Manager: Verwendungszweck (Purpose)';
 $string['setting_ai_manager_purpose_desc'] = 'Nur relevant, wenn als Backend „Local AI Manager" gewählt ist. Der AI Grader sendet den Prompt über diesen Verwendungszweck. Das dabei verwendete Modell wird im Local AI Manager pro Verwendungszweck und Rolle festgelegt – wählen Sie den Zweck, dem Sie Ihr gewünschtes (lokales) Modell zugewiesen haben. Empfehlung: „feedback".';
-$string['setting_pdfmode_heading'] = 'PDF-Abgaben';
-$string['setting_pdfmode'] = 'Verarbeitung von PDF-Abgaben';
-$string['setting_pdfmode_desc'] = 'Wie PDF-Dateien einer Abgabe zur KI gelangen. <strong>Text in Moodle extrahieren</strong> (Standard) liest den Text mit pdftotext aus und sendet ihn über das gewählte KI-Backend. <strong>Als Datei an Open WebUI senden</strong> lädt jede PDF-Datei zu Open WebUI hoch. Open WebUI extrahiert den Inhalt mit der dort konfigurierten Engine und übergibt das ganze Dokument an das Modell; die Datei wird danach gelöscht. Beurteilungsraster, Onlinetext und andere Dateitypen werden immer in Moodle extrahiert.<br><strong>Voraussetzungen:</strong> Backend „Local AI Manager", und das KI-Tool, das dem obigen Verwendungszweck zugewiesen ist, nutzt den ChatGPT-Connector (OpenAI-kompatibel) mit einem Open-WebUI-Endpunkt, der auf /api/chat/completions endet. Endpunkt, API-Schlüssel und Modell werden aus diesem Tool übernommen, für die Rolle des Kontos, unter dem die Anfrage läuft. Mit dem Backend „Moodle Core AI-Subsystem" hat diese Einstellung keine Wirkung.<br><strong>Hinweis:</strong> Die Anfragen gehen direkt an Open WebUI, nicht über den Local AI Manager. Sie erscheinen nicht in dessen Anfrageprotokoll und zählen nicht gegen dessen Kontingente. Open WebUI fügt den Dateiinhalt über sein RAG-Template ein, das eigene Anweisungen enthalten kann (z. B. Quellenangaben); prüfen Sie es in Open WebUI unter Admin-Bereich > Einstellungen > Dokumente. Das Plugin fordert pro Datei den vollständigen Inhalt an; ignoriert Ihre Open-WebUI-Version dies, aktivieren Sie dort „Bypass Embedding and Retrieval".';
+$string['setting_pdfmode_heading'] = 'Datei-Abgaben';
+$string['setting_pdfmode'] = 'Verarbeitung von Datei-Abgaben';
+$string['setting_pdfmode_desc'] = 'Wie PDF-, DOCX- und PPTX-Dateien einer Abgabe zur KI gelangen. <strong>Text in Moodle extrahieren</strong> (Standard) liest den Text in Moodle aus (PDF mit pdftotext) und sendet ihn über das gewählte KI-Backend. <strong>Als Datei an Open WebUI senden</strong> lädt diese Dateien zu Open WebUI hoch. Open WebUI extrahiert den Inhalt mit der dort konfigurierten Engine (z. B. Docling, Tika oder dem Standard-Loader) und übergibt das ganze Dokument an das Modell; die Dateien werden danach gelöscht. Beurteilungsraster, Onlinetext und andere Dateitypen (TXT, ODT, DOC, PPT) werden immer in Moodle extrahiert.<br><strong>Voraussetzungen:</strong> Backend „Local AI Manager", und das KI-Tool, das dem obigen Verwendungszweck zugewiesen ist, nutzt den ChatGPT-Connector (OpenAI-kompatibel) mit einem Open-WebUI-Endpunkt, der auf /api/chat/completions endet. Endpunkt, API-Schlüssel und Modell werden aus diesem Tool übernommen, für die Rolle des Kontos, unter dem die Anfrage läuft. Mit dem Backend „Moodle Core AI-Subsystem" hat diese Einstellung keine Wirkung.<br><strong>Hinweis:</strong> Die Anfragen mit Dateien gehen direkt an Open WebUI, nicht über den Local AI Manager. Sie erscheinen nicht in dessen Anfrageprotokoll und zählen nicht gegen dessen Kontingente. Open WebUI fügt den Dateiinhalt über sein RAG-Template ein, das eigene Anweisungen enthalten kann (z. B. Quellenangaben); prüfen Sie es in Open WebUI unter Admin-Bereich > Einstellungen > Dokumente. Das Plugin fordert pro Datei den vollständigen Inhalt an; ignoriert Ihre Open-WebUI-Version dies, aktivieren Sie dort „Bypass Embedding and Retrieval".';
 $string['pdfmode_text'] = 'Text in Moodle extrahieren';
 $string['pdfmode_openwebui'] = 'Als Datei an Open WebUI senden';
 $string['error_ai_manager_missing'] = 'Das Plugin „local_ai_manager" ist nicht installiert oder nicht verfügbar. Installieren Sie es oder wählen Sie als Backend das Moodle Core AI-Subsystem.';
@@ -88,8 +88,8 @@ $string['error_openwebui_nomodel'] = 'Dem KI-Tool im Local AI Manager ist kein M
 $string['error_openwebui_restricted'] = 'Der Zugriff auf die KI-Tools ist eingeschränkt: {$a}';
 $string['error_openwebui_request'] = 'Anfrage an Open WebUI fehlgeschlagen ({$a->step}): {$a->message}';
 $string['error_openwebui_badresponse'] = 'Open WebUI hat eine unerwartete Antwort geliefert.';
-$string['error_openwebui_processing'] = 'Open WebUI konnte die PDF-Datei nicht verarbeiten: {$a}';
-$string['error_openwebui_processtimeout'] = 'Open WebUI hat die Verarbeitung der PDF-Datei nicht rechtzeitig abgeschlossen.';
+$string['error_openwebui_processing'] = 'Open WebUI konnte die Datei nicht verarbeiten: {$a}';
+$string['error_openwebui_processtimeout'] = 'Open WebUI hat die Verarbeitung der Datei nicht rechtzeitig abgeschlossen.';
 $string['js_queued'] = 'In der Warteschlange …';
 $string['js_pending_timeout'] = 'Der KI-Vorschlag wird noch im Hintergrund erstellt. Er erscheint in diesem Panel, sobald er fertig ist – Sie können die Seite verlassen und später zurückkehren.';
 
@@ -155,10 +155,11 @@ $string['prompt_student_address'] = 'Sprich die studierende Person direkt mit "S
 $string['file_submission_separator'] = '--- Inhalt der Datei-Abgabe ---';
 $string['file_label'] = 'Datei: {$a}';
 $string['slide_label'] = 'Folie {$a}:';
-$string['pdf_rubric_fallback'] = 'PDF-Raster: {$a}';
 $string['unsupported_file_type'] = 'Dateityp wird für die KI-Bewertung nicht unterstützt: {$a}';
-$string['extraction_unavailable'] = 'Textextraktion für diese Datei nicht verfügbar: {$a}';
-$string['extraction_error'] = 'Fehler bei der Textextraktion: {$a}';
+$string['file_attached'] = '[Diese Datei ist als Dokument angehängt; ihr vollständiger Inhalt wird mit dieser Anfrage übergeben.]';
+$string['error_pdftotext_missing'] = 'Die PDF-Datei «{$a}» konnte nicht gelesen werden: pdftotext ist auf dem Server nicht verfügbar. Die KI wurde nicht angefragt. Bitte wenden Sie sich an die Moodle-Administration (Paket poppler-utils, oder Einstellung „Als Datei an Open WebUI senden").';
+$string['error_pdf_notext'] = 'Die PDF-Datei «{$a}» enthält keinen auslesbaren Text, z. B. weil sie aus eingescannten Seiten besteht. Die KI wurde nicht angefragt.';
+$string['error_file_unreadable'] = 'Die Datei «{$a}» konnte nicht gelesen werden oder enthält keinen Text. Die KI wurde nicht angefragt.';
 
 // Status- und Fehlermeldungen.
 $string['no_ungraded'] = 'Keine offenen Abgaben gefunden, für die noch kein Feedback vorliegt.';
@@ -168,7 +169,6 @@ $string['error_no_submission'] = 'Diese studierende Person hat noch keinen Text 
 $string['error_no_feedback'] = 'Die KI hat kein Feedback zurückgegeben.';
 $string['error_invalid_action'] = 'Ungültige Aktion.';
 $string['ai_error'] = 'Fehler des KI-Dienstes: {$a}';
-$string['rubric_parse_error'] = 'Fehler beim Auslesen des Rasters: {$a}';
 
 // JavaScript-Texte (aus PHP übergeben).
 $string['js_grading_single'] = 'Bewertung läuft …';

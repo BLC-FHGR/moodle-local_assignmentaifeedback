@@ -116,7 +116,14 @@ class autograde_task extends \core\task\adhoc_task {
         }
 
         $cm = get_coursemodule_from_id('assign', $data->cmid, 0, false, IGNORE_MISSING);
-        if (!$cm) {
+        // A deleted assignment keeps its row until the recycle bin or the deletion task
+        // removes it, but it is no longer part of the course: \assign would fail with
+        // "Invalid course module ID" and Moodle would retry the task again and again.
+        if (!$cm || !empty($cm->deletioninprogress)) {
+            if ($cm) {
+                mtrace('local_assignmentaifeedback autograde: cmid=' . $cm->id
+                    . ' is being deleted - skipped.');
+            }
             return;
         }
         $course = $DB->get_record('course', ['id' => $cm->course]);

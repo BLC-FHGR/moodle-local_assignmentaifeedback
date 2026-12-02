@@ -37,6 +37,12 @@ require_once($CFG->dirroot . '/mod/assign/locallib.php');
  * the final grading decision remains with the teacher.
  */
 class grader {
+    /**
+     * @var string[] File extensions Open WebUI extracts itself in the file mode (pdfmode
+     *  'openwebui'). Other submission files are always extracted in Moodle.
+     */
+    const OPENWEBUI_FILE_TYPES = ['pdf', 'docx', 'pptx'];
+
     /** @var \assign The assignment object */
     private $assignment;
 
@@ -88,23 +94,25 @@ class grader {
             }
 
             $rubric_text = $this->get_rubric_text();
+            $instructions = $this->resolve_instructions((bool)$rubric_text);
             if (!$rubric_text) {
                 $rubric_text = $this->get_assignment_description();
             }
 
-            $has_rubric_text = $this->get_rubric_text();
-            $instructions    = $this->resolve_instructions((bool)$has_rubric_text);
+            $content = $this->get_submission_content($userid);
 
-            $submission_text = $this->get_submission_text($userid);
-
-            if (empty($submission_text)) {
+            if (!$content['readable']) {
                 return ['success' => false, 'error' => get_string('error_no_submission', 'local_assignmentaifeedback')];
             }
 
             $max_grade = $this->get_max_grade();
 
-            $prompt   = $this->build_prompt($instructions, $rubric_text, $submission_text, $max_grade);
-            $feedback = $this->call_ai_service($prompt);
+            $prompt = $this->build_prompt($instructions, $rubric_text, $content['text'], $max_grade);
+            // Files Open WebUI reads itself go there as attachments, everything else
+            // through the configured backend.
+            $feedback = $content['files']
+                ? $this->call_openwebui($prompt, $content['files'])
+                : $this->call_ai_service($prompt);
 
             if ($feedback) {
                 $this->save_feedback($userid, $feedback, $fingerprint, $countrun);
@@ -112,6 +120,12 @@ class grader {
             }
 
             return ['success' => false, 'error' => get_string('error_no_feedback', 'local_assignmentaifeedback')];
+
+        } catch (local\unreadable_file_exception $e) {
+            // A rubric or submission file could not be read. The AI is not asked:
+            // without the content it would grade an empty submission. Retrying does
+            // not help either, the file or the server setup has to change.
+            return ['success' => false, 'error' => $e->getMessage()];
 
         } catch (\Exception $e) {
             // 'retryable': the failure came from the AI service (timeout, gateway
@@ -198,34 +212,45 @@ class grader {
     }
 
     /**
-     * Extract text from a PDF file
+     * Extract text from a PDF file with pdftotext.
      *
      * @param \stored_file $file
      * @return string The extracted text
+     * @throws local\unreadable_file_exception When pdftotext is unavailable or finds no text
      */
     private function extract_pdf_text($file) {
+        $filename = $file->get_filename();
+
+        // exec() may be disabled on the server; calling it would end the run with a fatal error.
+        if (!function_exists('exec')) {
+            throw new local\unreadable_file_exception('error_pdftotext_missing', $filename);
+        }
+
         $tempdir  = make_request_directory();
         $tempfile = $tempdir . '/assignmentaifeedback_' . uniqid() . '.pdf';
         $file->copy_content_to($tempfile);
 
-        try {
-            $output     = [];
-            $return_var = 0;
-            exec("pdftotext " . escapeshellarg($tempfile) . " -", $output, $return_var);
+        $output     = [];
+        $return_var = 0;
+        exec('pdftotext ' . escapeshellarg($tempfile) . ' -', $output, $return_var);
+        @unlink($tempfile);
 
-            if ($return_var === 0 && !empty($output)) {
-                $text = implode("\n", $output);
-            } else {
-                $text = get_string('pdf_rubric_fallback', 'local_assignmentaifeedback', $file->get_filename());
-            }
-
-            @unlink($tempfile);
-            return $text;
-
-        } catch (\Exception $e) {
-            @unlink($tempfile);
-            throw new \Exception(get_string('rubric_parse_error', 'local_assignmentaifeedback', $e->getMessage()));
+        // 127: the shell did not find the command.
+        if ($return_var === 127) {
+            throw new local\unreadable_file_exception('error_pdftotext_missing', $filename);
         }
+        if ($return_var !== 0) {
+            throw new local\unreadable_file_exception('error_file_unreadable', $filename);
+        }
+
+        // pdftotext separates pages with form feeds. A PDF of scanned pages yields
+        // nothing else.
+        $text = implode("\n", $output);
+        if (trim(str_replace("\f", '', $text)) === '') {
+            throw new local\unreadable_file_exception('error_pdf_notext', $filename);
+        }
+
+        return $text;
     }
 
     /**
@@ -233,56 +258,56 @@ class grader {
      *
      * @param \stored_file $file
      * @return string The extracted text
+     * @throws local\unreadable_file_exception When the file is empty
      */
     private function extract_txt_text($file) {
-        return $file->get_content();
+        $text = (string) $file->get_content();
+        if (trim($text) === '') {
+            throw new local\unreadable_file_exception('error_file_unreadable', $file->get_filename());
+        }
+        return $text;
     }
 
     /**
-     * Extract text from a DOCX file
+     * Extract text from a DOCX file: docx2txt if available, else the document XML.
      *
      * @param \stored_file $file
      * @return string The extracted text
+     * @throws local\unreadable_file_exception When neither way yields text (e.g. an old .doc file)
      */
     private function extract_docx_text($file) {
         $tempdir  = make_request_directory();
         $tempfile = $tempdir . '/assignmentaifeedback_' . uniqid() . '.docx';
         $file->copy_content_to($tempfile);
 
-        try {
+        $text = '';
+
+        if (function_exists('exec')) {
             $output     = [];
             $return_var = 0;
-            exec("docx2txt " . escapeshellarg($tempfile) . " -", $output, $return_var);
-
-            if ($return_var === 0 && !empty($output)) {
+            exec('docx2txt ' . escapeshellarg($tempfile) . ' -', $output, $return_var);
+            if ($return_var === 0) {
                 $text = implode("\n", $output);
-                @unlink($tempfile);
-                return $text;
             }
+        }
 
-            if (class_exists('ZipArchive')) {
-                $zip = new \ZipArchive();
-                if ($zip->open($tempfile) === true) {
-                    $xml = $zip->getFromName('word/document.xml');
-                    $zip->close();
-
-                    if ($xml) {
-                        $text = strip_tags($xml);
-                        $text = preg_replace('/\s+/', ' ', $text);
-                        $text = trim($text);
-                        @unlink($tempfile);
-                        return $text;
-                    }
+        if (trim($text) === '' && class_exists('ZipArchive')) {
+            $zip = new \ZipArchive();
+            if ($zip->open($tempfile) === true) {
+                $xml = $zip->getFromName('word/document.xml');
+                $zip->close();
+                if ($xml) {
+                    $text = trim(preg_replace('/\s+/', ' ', strip_tags($xml)));
                 }
             }
-
-            @unlink($tempfile);
-            return get_string('pdf_rubric_fallback', 'local_assignmentaifeedback', $file->get_filename());
-
-        } catch (\Exception $e) {
-            @unlink($tempfile);
-            throw new \Exception(get_string('rubric_parse_error', 'local_assignmentaifeedback', $e->getMessage()));
         }
+
+        @unlink($tempfile);
+
+        if (trim($text) === '') {
+            throw new local\unreadable_file_exception('error_file_unreadable', $file->get_filename());
+        }
+        return $text;
     }
 
     /**
@@ -413,17 +438,26 @@ class grader {
     }
 
     /**
-     * Get submission text for a user - handles online text and file uploads.
+     * Collect what the AI gets to see of a submission: online text and files.
+     *
+     * Files are extracted in Moodle, except in the Open WebUI file mode: there, the
+     * types Open WebUI reads itself are returned as files to attach, and the text only
+     * names them at their place in the submission.
      *
      * @param int $userid
-     * @return string The submission text
+     * @return array 'text' (string) for the prompt, 'files' (\stored_file[]) to attach,
+     *  'readable' (bool) whether any content reaches the AI at all, as opposed to notes
+     *  on unsupported files only
+     * @throws local\unreadable_file_exception When a submitted file cannot be read
      */
-    private function get_submission_text($userid) {
+    private function get_submission_content($userid) {
         global $DB;
+
+        $content = ['text' => '', 'files' => [], 'readable' => false];
 
         $submission = $this->assignment->get_user_submission($userid, false);
         if (!$submission) {
-            return '';
+            return $content;
         }
 
         $text = '';
@@ -432,69 +466,89 @@ class grader {
             ['assignment' => $this->assignment->get_instance()->id, 'submission' => $submission->id]);
 
         if ($onlinetext && !empty($onlinetext->onlinetext)) {
-            $text = strip_tags($onlinetext->onlinetext);
+            $text = trim(strip_tags($onlinetext->onlinetext));
+            $content['readable'] = ($text !== '');
         }
 
-        $file_text = $this->extract_file_submission_text($submission);
-        if ($file_text) {
-            if (!empty($text)) {
-                $text .= "\n\n" . get_string('file_submission_separator', 'local_assignmentaifeedback') . "\n\n";
-            }
-            $text .= $file_text;
-        }
-
-        return trim($text);
-    }
-
-    /**
-     * Extract text from file submissions
-     *
-     * @param \stdClass $submission The submission object
-     * @return string Extracted text from all submitted files
-     */
-    private function extract_file_submission_text($submission) {
         $fs    = get_file_storage();
         $files = $fs->get_area_files($this->context->id, 'assignsubmission_file',
             'submission_files', $submission->id, 'filename', false);
 
-        $text = '';
+        $attach    = $this->sends_files_to_openwebui();
+        $fileparts = [];
 
         foreach ($files as $file) {
-            $filename     = $file->get_filename();
-            $extension    = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-            $file_content = '';
+            $filename  = $file->get_filename();
+            $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
 
-            switch ($extension) {
-                case 'pdf':
-                    $file_content = $this->extract_pdf_text($file);
-                    break;
-                case 'txt':
-                    $file_content = $this->extract_txt_text($file);
-                    break;
-                case 'docx':
-                case 'doc':
-                    $file_content = $this->extract_docx_text($file);
-                    break;
-                case 'pptx':
-                case 'ppt':
-                    $file_content = $this->extract_pptx_text($file);
-                    break;
-                case 'odt':
-                    $file_content = $this->extract_odt_text($file);
-                    break;
-                default:
+            if ($attach && in_array($extension, self::OPENWEBUI_FILE_TYPES, true)) {
+                $content['files'][]  = $file;
+                $content['readable'] = true;
+                $file_content = get_string('file_attached', 'local_assignmentaifeedback');
+            } else {
+                $file_content = $this->extract_submission_file($file, $extension);
+                if ($file_content === null) {
                     $file_content = get_string('unsupported_file_type', 'local_assignmentaifeedback', $filename);
+                } else {
+                    $content['readable'] = true;
+                }
             }
 
-            if ($file_content) {
-                if (!empty($text)) {
-                    $text .= "\n\n";
-                }
-                $text .= "--- " . get_string('file_label', 'local_assignmentaifeedback', $filename) . " ---\n" . $file_content;
-            }
+            $fileparts[] = "--- " . get_string('file_label', 'local_assignmentaifeedback', $filename) . " ---\n"
+                . $file_content;
         }
 
-        return $text;
+        if ($fileparts) {
+            if ($text !== '') {
+                $text .= "\n\n" . get_string('file_submission_separator', 'local_assignmentaifeedback') . "\n\n";
+            }
+            $text .= implode("\n\n", $fileparts);
+        }
+
+        $content['text'] = trim($text);
+        return $content;
+    }
+
+    /**
+     * Extract the text of one submitted file in Moodle.
+     *
+     * @param \stored_file $file
+     * @param string $extension Lower-case file extension
+     * @return string|null The text, or null for a file type that is not supported
+     * @throws local\unreadable_file_exception When a supported file cannot be read
+     */
+    private function extract_submission_file($file, $extension) {
+        switch ($extension) {
+            case 'pdf':
+                return $this->extract_pdf_text($file);
+            case 'txt':
+                return $this->extract_txt_text($file);
+            case 'docx':
+            case 'doc':
+                return $this->extract_docx_text($file);
+            case 'pptx':
+            case 'ppt':
+                return $this->extract_pptx_text($file);
+            case 'odt':
+                return $this->extract_odt_text($file);
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * Whether submission files of the types in OPENWEBUI_FILE_TYPES go to Open WebUI as
+     * files instead of being extracted in Moodle.
+     *
+     * The mode needs the Local AI Manager backend: the Open WebUI endpoint is taken from
+     * the tool assigned there. With the core AI subsystem the setting has no effect.
+     *
+     * @return bool
+     */
+    private function sends_files_to_openwebui() {
+        $backend = get_config('local_assignmentaifeedback', 'ai_backend');
+        $isaimanager = ($backend === false || $backend === '' || $backend === 'ai_manager');
+        return $isaimanager && get_config('local_assignmentaifeedback', 'pdfmode') === 'openwebui';
     }
 
     /**
@@ -502,44 +556,40 @@ class grader {
      *
      * @param \stored_file $file
      * @return string The extracted text
+     * @throws local\unreadable_file_exception When the file yields no text (e.g. an old .ppt file)
      */
     private function extract_pptx_text($file) {
         $tempdir  = make_request_directory();
         $tempfile = $tempdir . '/assignmentaifeedback_' . uniqid() . '.pptx';
         $file->copy_content_to($tempfile);
 
-        try {
-            if (class_exists('ZipArchive')) {
-                $zip = new \ZipArchive();
-                if ($zip->open($tempfile) === true) {
-                    $text        = '';
-                    $slide_count = 0;
+        $text       = '';
+        $slidestext = '';
 
-                    for ($i = 1; $i <= 50; $i++) {
-                        $slide_xml = $zip->getFromName("ppt/slides/slide{$i}.xml");
-                        if ($slide_xml === false) {
-                            break;
-                        }
-
-                        $slide_count++;
-                        $slide_text = strip_tags($slide_xml);
-                        $slide_text = preg_replace('/\s+/', ' ', $slide_text);
-                        $text      .= "\n\n" . get_string('slide_label', 'local_assignmentaifeedback', $slide_count) . "\n" . trim($slide_text);
+        if (class_exists('ZipArchive')) {
+            $zip = new \ZipArchive();
+            if ($zip->open($tempfile) === true) {
+                for ($i = 1; $i <= 50; $i++) {
+                    $slide_xml = $zip->getFromName("ppt/slides/slide{$i}.xml");
+                    if ($slide_xml === false) {
+                        break;
                     }
 
-                    $zip->close();
-                    @unlink($tempfile);
-                    return trim($text);
+                    $slide_text  = trim(preg_replace('/\s+/', ' ', strip_tags($slide_xml)));
+                    $slidestext .= $slide_text;
+                    $text       .= "\n\n" . get_string('slide_label', 'local_assignmentaifeedback', $i) . "\n" . $slide_text;
                 }
+                $zip->close();
             }
-
-            @unlink($tempfile);
-            return get_string('extraction_unavailable', 'local_assignmentaifeedback', $file->get_filename());
-
-        } catch (\Exception $e) {
-            @unlink($tempfile);
-            return get_string('extraction_error', 'local_assignmentaifeedback', $file->get_filename());
         }
+
+        @unlink($tempfile);
+
+        // Slide labels alone are no content.
+        if ($slidestext === '') {
+            throw new local\unreadable_file_exception('error_file_unreadable', $file->get_filename());
+        }
+        return trim($text);
     }
 
     /**
@@ -547,36 +597,32 @@ class grader {
      *
      * @param \stored_file $file
      * @return string The extracted text
+     * @throws local\unreadable_file_exception When the file yields no text
      */
     private function extract_odt_text($file) {
         $tempdir  = make_request_directory();
         $tempfile = $tempdir . '/assignmentaifeedback_' . uniqid() . '.odt';
         $file->copy_content_to($tempfile);
 
-        try {
-            if (class_exists('ZipArchive')) {
-                $zip = new \ZipArchive();
-                if ($zip->open($tempfile) === true) {
-                    $xml = $zip->getFromName('content.xml');
-                    $zip->close();
+        $text = '';
 
-                    if ($xml) {
-                        $text = strip_tags($xml);
-                        $text = preg_replace('/\s+/', ' ', $text);
-                        $text = trim($text);
-                        @unlink($tempfile);
-                        return $text;
-                    }
+        if (class_exists('ZipArchive')) {
+            $zip = new \ZipArchive();
+            if ($zip->open($tempfile) === true) {
+                $xml = $zip->getFromName('content.xml');
+                $zip->close();
+                if ($xml) {
+                    $text = trim(preg_replace('/\s+/', ' ', strip_tags($xml)));
                 }
             }
-
-            @unlink($tempfile);
-            return get_string('extraction_unavailable', 'local_assignmentaifeedback', $file->get_filename());
-
-        } catch (\Exception $e) {
-            @unlink($tempfile);
-            return get_string('extraction_error', 'local_assignmentaifeedback', $file->get_filename());
         }
+
+        @unlink($tempfile);
+
+        if ($text === '') {
+            throw new local\unreadable_file_exception('error_file_unreadable', $file->get_filename());
+        }
+        return $text;
     }
 
     /**
@@ -687,6 +733,53 @@ class grader {
             $message = 'HTTP ' . $response->get_code();
         }
         throw new \Exception(get_string('ai_error', 'local_assignmentaifeedback', $message));
+    }
+
+    /**
+     * Send the prompt to Open WebUI with submission files attached in full.
+     *
+     * Open WebUI extracts the files with its own configured engine. Endpoint, API key
+     * and model come from the local_ai_manager tool of the configured purpose, after
+     * the same access checks local_ai_manager runs (see openwebui_client). The files
+     * are deleted in Open WebUI afterwards, also when the request fails.
+     *
+     * @param string $prompt
+     * @param \stored_file[] $files
+     * @return string The generated content
+     */
+    private function call_openwebui($prompt, array $files) {
+        $purpose = get_config('local_assignmentaifeedback', 'ai_manager_purpose');
+        if (empty($purpose)) {
+            $purpose = 'feedback';
+        }
+
+        $client  = null;
+        $fileids = [];
+
+        try {
+            $client = openwebui_client::from_ai_manager($purpose, $this->context);
+
+            foreach ($files as $file) {
+                $fileids[] = $client->upload_file($file);
+                $client->wait_until_processed(end($fileids));
+            }
+
+            return $client->chat('', $prompt, $fileids);
+
+        } catch (\Exception $e) {
+            throw new \Exception(get_string('ai_error', 'local_assignmentaifeedback', $e->getMessage()));
+
+        } finally {
+            foreach ($fileids as $fileid) {
+                try {
+                    $client->delete_file($fileid);
+                } catch (\Exception $e) {
+                    // The feedback does not depend on it; the file stays in Open WebUI.
+                    debugging('local_assignmentaifeedback: could not delete file ' . $fileid
+                        . ' in Open WebUI: ' . $e->getMessage(), DEBUG_DEVELOPER);
+                }
+            }
+        }
     }
 
     /**

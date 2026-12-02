@@ -20,7 +20,7 @@ Moodle-Local-Plugin, das die **Bewertung schriftlicher Hochschularbeiten** (Expo
 - Moodle 4.5 oder neuer
 - **[`local_ai_manager`](https://github.com/bycs-lp/moodle-local_ai_manager)** (ISB Bayern) – wird **separat installiert** und ist als Plugin-Abhängigkeit deklariert
 - Alternativ (Backend „Moodle Core AI"): Moodle-AI-Subsystem mit konfiguriertem KI-Anbieter
-- Für PDF-Raster/-Abgaben: `pdftotext` (empfohlen)
+- Für PDF-Raster/-Abgaben: `pdftotext` (Paket `poppler-utils`), ausser PDF-Abgaben gehen über Open WebUI; ohne lesbaren Text bricht der Lauf mit einer Meldung ab
 - PHP-ZipArchive-Erweiterung (für DOCX, PPTX, ODT)
 
 ## Installation
@@ -71,7 +71,7 @@ Doppeleinträge wiederholt werden.
 - **Standard-Anweisungen (mit Raster)** und **(ohne Raster)** – werden in neue Aufgaben übernommen
 - **Standard-Anweisungen (Feedback an Studierende)** – formativer Prompt für Aufgaben mit Feedback direkt an Studierende
 - **Konto für automatische Bewertung** und **Zeitlimit für Hintergrund-Anfragen**
-- **Verarbeitung von PDF-Abgaben** (siehe unten)
+- **Verarbeitung von Datei-Abgaben** (siehe unten)
 
 > **Hinweis:** Alle KI-Anfragen laufen im Hintergrund (Moodle-Ad-hoc-Task) – auch die über
 > die Bewertungs-Buttons ausgelösten. Der Klick reiht den Lauf ein und antwortet sofort; der
@@ -85,16 +85,21 @@ In den globalen Einstellungen lässt sich das Backend wählen:
 
 Beachten Sie die Datenschutzvorgaben Ihrer Hochschule (siehe unten).
 
-### PDF-Abgaben über Open WebUI
+### Datei-Abgaben über Open WebUI
 
-> **In Vorbereitung:** Einstellung und Verbindung sind vorhanden, die Bewertung nutzt den
-> Modus aber noch nicht. Bis dahin wird jede PDF-Datei wie bisher in Moodle extrahiert.
+Standardmässig liest Moodle den Text von Datei-Abgaben selbst aus (PDF mit `pdftotext`).
+Alternativ lädt der Modus **„Als Datei an Open WebUI senden"** jede **PDF-, DOCX- und
+PPTX-Datei** einer Abgabe zu Open WebUI hoch. Open WebUI extrahiert den Inhalt mit der dort
+konfigurierten Engine (Standard-Loader, Docling, Tika, OCR …) und übergibt das ganze
+Dokument an das Modell (`context: "full"` pro Datei); danach werden die Dateien gelöscht,
+auch wenn die Anfrage fehlschlägt. Im Prompt steht an der Stelle der Datei nur ein Hinweis,
+dass sie als Dokument angehängt ist. Beurteilungsraster, Onlinetext und andere Dateitypen
+(TXT, ODT, DOC, PPT) werden immer in Moodle extrahiert; eine Abgabe ohne solche Dateien
+geht wie bisher über den `local_ai_manager`.
 
-Standardmässig liest Moodle den Text von PDF-Abgaben mit `pdftotext` aus. Alternativ lädt
-der Modus **„Als Datei an Open WebUI senden"** jede PDF-Datei zu Open WebUI hoch. Open WebUI
-extrahiert den Inhalt mit der dort konfigurierten Engine (z. B. mit OCR) und übergibt das
-ganze Dokument an das Modell (`context: "full"` pro Datei); danach wird die Datei gelöscht.
-Beurteilungsraster, Onlinetext und andere Dateitypen werden immer in Moodle extrahiert.
+Wie viel Struktur (Überschriften, Tabellen, Kursivschrift) beim Modell ankommt, bestimmt
+die Engine in Open WebUI, nicht das Plugin. Der Standard-Loader liefert etwa reinen Text
+wie `pdftotext`; Docling liefert Markdown mit Überschriften und Tabellen.
 
 Voraussetzungen:
 - Backend **Local AI Manager**. Mit dem Moodle-Core-AI-Subsystem ist die Einstellung
@@ -223,12 +228,13 @@ und erscheint nicht im offiziellen Feedback-Bereich.
 - Der `local_ai_manager` protokolliert Prompt und Antwort in `local_ai_manager_request_log` (Zugriff über Capabilities steuern).
 - Dieses Plugin speichert pro Abgabe nur den KI-Vorschlag, einen Fingerabdruck der Abgabe (SHA-1, kein Inhalt), die Anzahl Feedback-Läufe durch Abgeben und die Fehlermeldung des letzten fehlgeschlagenen Laufs (ohne Abgabeinhalt). Es implementiert die Moodle-Privacy-API.
 - Mit **Feedback direkt an Studierende** sehen die Studierenden die KI-Ausgabe ungeprüft. Informieren Sie sie, dass das Feedback KI-generiert ist und Fehler enthalten kann; die Anzeige trägt einen entsprechenden Hinweis.
-- Im PDF-Modus „Als Datei an Open WebUI senden" werden PDF-Dateien zu Open WebUI hochgeladen und nach der Anfrage wieder gelöscht. Wird der Prozess hart abgebrochen (z. B. Zeitlimit), kann eine Datei in Open WebUI liegen bleiben. Diese Anfragen erscheinen **nicht** im Protokoll des `local_ai_manager`.
+- Im Modus „Als Datei an Open WebUI senden" werden PDF-, DOCX- und PPTX-Dateien zu Open WebUI hochgeladen und nach der Anfrage wieder gelöscht. Wird der Prozess hart abgebrochen (z. B. Zeitlimit), kann eine Datei in Open WebUI liegen bleiben. Diese Anfragen erscheinen **nicht** im Protokoll des `local_ai_manager`.
 - Diese Version enthält **kein** Debug-Logging von Abgaben und **keinen** externen Google-Docs-Abruf (in der Ursprungsversion vorhanden, aus Datenschutzgründen entfernt).
 
 ## Grenzen
 
-- Nur **Textinhalte** werden bewertet; Bilder, Formatierung, Layout, Tabellen/Diagramme und Folien-Design können nicht beurteilt werden.
+- Nur **Textinhalte** werden bewertet; Bilder, Formatierung, Layout, Tabellen/Diagramme und Folien-Design können nicht beurteilt werden. Im Open-WebUI-Modus hängt das von der dort eingestellten Engine ab (z. B. Docling: Überschriften und Tabellen).
+- Kann eine Datei der Abgabe oder das Raster nicht gelesen werden (z. B. `pdftotext` fehlt, eingescanntes PDF ohne Text, alte `.doc`-Datei), bricht der Lauf ab, ohne die KI anzufragen. Die Meldung erscheint im Panel der Dozierenden (Studierende sehen bei direktem Feedback den allgemeinen Hinweis, dass das Feedback nicht erstellt werden konnte); der Lauf wird nicht automatisch wiederholt.
 - Gut geeignet für textlastige Arbeiten; nicht geeignet, wenn visuelle Gestaltung Bewertungskriterium ist.
 
 ## Dokumentation
