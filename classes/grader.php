@@ -143,12 +143,20 @@ class grader {
             // not help either, the file or the server setup has to change.
             return ['success' => false, 'error' => $e->getMessage()];
 
-        } catch (\Exception $e) {
-            // 'retryable': the failure came from the AI service (timeout, gateway
-            // error, quota) rather than from the submission itself, so a later
-            // attempt may well succeed. The grading task uses this to fail the
-            // task so Moodle retries it.
+        } catch (local\ai_service_exception | \dml_exception $e) {
+            // 'retryable': the AI service (timeout, gateway error, quota) or the database
+            // failed rather than the submission, so a later attempt may well succeed. The
+            // grading task uses this to fail the task so Moodle retries it.
             return ['success' => false, 'error' => $e->getMessage(), 'retryable' => true];
+
+        } catch (\Throwable $e) {
+            // Anything else (a coding error, an unexpected exception) fails the same way
+            // on every attempt, so it is not retried. \Throwable rather than \Exception:
+            // a PHP Error would otherwise skip the error record, and the panel would keep
+            // waiting for a result that never comes.
+            debugging('local_assignmentaifeedback: grading failed: ' . $e->getMessage(), DEBUG_DEVELOPER,
+                $e->getTrace());
+            return ['success' => false, 'error' => $e->getMessage()];
         }
     }
 
@@ -681,25 +689,33 @@ class grader {
      * @param \stored_file $file
      * @return string The extracted text
      * @throws local\unreadable_file_exception When Open WebUI finds no text in the file
-     * @throws \moodle_exception When Open WebUI cannot be reached or fails
+     * @throws local\ai_service_exception When Open WebUI cannot be reached or fails
      */
     private function extract_with_openwebui($file) {
-        if ($this->openwebuiclient === null) {
-            $this->openwebuiclient = openwebui_client::from_ai_manager($this->get_ai_manager_purpose(), $this->context);
-        }
-        $client = $this->openwebuiclient;
-
-        $fileid = $client->upload_file($file);
         try {
-            $text = $client->wait_until_processed($fileid) ? $client->get_file_content($fileid) : '';
-        } finally {
-            try {
-                $client->delete_file($fileid);
-            } catch (\Exception $e) {
-                // The feedback does not depend on it; the file stays in Open WebUI.
-                debugging('local_assignmentaifeedback: could not delete file ' . $fileid
-                    . ' in Open WebUI: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            if ($this->openwebuiclient === null) {
+                $this->openwebuiclient = openwebui_client::from_ai_manager($this->get_ai_manager_purpose(), $this->context);
             }
+            $client = $this->openwebuiclient;
+
+            $fileid = $client->upload_file($file);
+            try {
+                $text = $client->wait_until_processed($fileid) ? $client->get_file_content($fileid) : '';
+            } finally {
+                try {
+                    $client->delete_file($fileid);
+                } catch (\Exception $e) {
+                    // The feedback does not depend on it; the file stays in Open WebUI.
+                    debugging('local_assignmentaifeedback: could not delete file ' . $fileid
+                        . ' in Open WebUI: ' . $e->getMessage(), DEBUG_DEVELOPER);
+                }
+            }
+        } catch (local\unreadable_file_exception $e) {
+            throw $e;
+        } catch (\moodle_exception $e) {
+            // Open WebUI or the access checks of local_ai_manager (quota, lock, tool)
+            // failed: an AI service failure, which a later attempt may get past.
+            throw new local\ai_service_exception($e->getMessage());
         }
 
         if (trim($text) === '') {
@@ -856,8 +872,7 @@ class grader {
 
         if ($backend === 'ai_manager') {
             if (!class_exists('\local_ai_manager\manager')) {
-                throw new \Exception(get_string('ai_error', 'local_assignmentaifeedback',
-                    get_string('error_ai_manager_missing', 'local_assignmentaifeedback')));
+                throw new local\ai_service_exception(get_string('error_ai_manager_missing', 'local_assignmentaifeedback'));
             }
             return $this->call_ai_manager($prompt);
         }
@@ -885,13 +900,12 @@ class grader {
         $purpose = $this->get_ai_manager_purpose();
 
         try {
+            // The constructor typically fails when no tool/model is assigned to the purpose.
             $aimanager = new \local_ai_manager\manager($purpose);
+            $response = $aimanager->perform_request($prompt, 'local_assignmentaifeedback', $this->context->id);
         } catch (\Exception $e) {
-            // Typically thrown when no tool/model is assigned to the chosen purpose.
-            throw new \Exception(get_string('ai_error', 'local_assignmentaifeedback', $e->getMessage()));
+            throw new local\ai_service_exception($e->getMessage());
         }
-
-        $response = $aimanager->perform_request($prompt, 'local_assignmentaifeedback', $this->context->id);
 
         if ($response->get_code() === 200) {
             return $response->get_content();
@@ -901,7 +915,7 @@ class grader {
         if (empty($message)) {
             $message = 'HTTP ' . $response->get_code();
         }
-        throw new \Exception(get_string('ai_error', 'local_assignmentaifeedback', $message));
+        throw new local\ai_service_exception($message);
     }
 
     /**
@@ -922,16 +936,14 @@ class grader {
 
             $aimanager = \core\di::get(\core_ai\manager::class);
             $response  = $aimanager->process_action($action);
-
-            if ($response->get_success()) {
-                return $response->get_response_data()['generatedcontent'] ?? '';
-            } else {
-                throw new \Exception($response->get_errormessage() ?: 'AI generation failed');
-            }
-
         } catch (\Exception $e) {
-            throw new \Exception(get_string('ai_error', 'local_assignmentaifeedback', $e->getMessage()));
+            throw new local\ai_service_exception($e->getMessage());
         }
+
+        if ($response->get_success()) {
+            return $response->get_response_data()['generatedcontent'] ?? '';
+        }
+        throw new local\ai_service_exception($response->get_errormessage() ?: 'AI generation failed');
     }
 
     /**
