@@ -23,6 +23,10 @@ Previously a PDF that `pdftotext` could not read reached the AI as the placehold
   without a text layer (e.g. scanned pages), or a file that cannot be read or is empty
   (e.g. an old `.doc`/`.ppt`). The run is not retried. New
   `local\unreadable_file_exception`.
+- Open WebUI does not return empty text for a file without text (e.g. a PDF of scanned
+  pages): it marks the processing as failed with "The content provided is empty". This
+  case now counts as an unreadable file too, instead of a processing error that Moodle
+  retried in vain. `openwebui_client::wait_until_processed()` returns false for it.
 - A submission with nothing but unsupported file types counts as "no submission".
 - A queued run for an assignment that was deleted in the meantime (course module with
   `deletioninprogress`) is skipped. Previously it failed with "Invalid course module ID"

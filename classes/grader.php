@@ -569,8 +569,7 @@ class grader {
 
         $fileid = $client->upload_file($file);
         try {
-            $client->wait_until_processed($fileid);
-            $text = $client->get_file_content($fileid);
+            $text = $client->wait_until_processed($fileid) ? $client->get_file_content($fileid) : '';
         } finally {
             try {
                 $client->delete_file($fileid);

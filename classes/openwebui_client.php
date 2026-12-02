@@ -52,6 +52,9 @@ class openwebui_client {
     /** @var int Seconds between two checks of the file processing status. */
     const POLL_INTERVAL = 2;
 
+    /** @var string Start of the error Open WebUI stores for a file without text (ERROR_MESSAGES.EMPTY_CONTENT). */
+    const EMPTY_CONTENT_ERROR = 'The content provided is empty';
+
     /** @var string Base URL of the Open WebUI instance, without trailing slash. */
     private $baseurl;
 
@@ -219,10 +222,15 @@ class openwebui_client {
     /**
      * Wait until Open WebUI has extracted the content of an uploaded file.
      *
+     * A file without text (e.g. a scanned PDF) is not a processing error for the caller:
+     * Open WebUI marks it as failed with its "empty content" message, which is reported
+     * here as false instead of an exception, so the grading run is not retried in vain.
+     *
      * @param string $fileid
      * @param int|null $timeout Seconds to wait, defaults to the client timeout
+     * @return bool True when the file has content, false when Open WebUI found no text
      */
-    public function wait_until_processed(string $fileid, ?int $timeout = null): void {
+    public function wait_until_processed(string $fileid, ?int $timeout = null): bool {
         $deadline = time() + ($timeout ?? $this->timeout);
 
         while (true) {
@@ -230,11 +238,14 @@ class openwebui_client {
             $status = $response['status'] ?? '';
 
             if ($status === 'completed') {
-                return;
+                return true;
             }
             if ($status === 'failed') {
-                throw new \moodle_exception('error_openwebui_processing', 'local_assignmentaifeedback', '',
-                    $this->get_processing_error($fileid));
+                $error = $this->get_processing_error($fileid);
+                if (stripos($error, self::EMPTY_CONTENT_ERROR) !== false) {
+                    return false;
+                }
+                throw new \moodle_exception('error_openwebui_processing', 'local_assignmentaifeedback', '', $error);
             }
             if (time() >= $deadline) {
                 throw new \moodle_exception('error_openwebui_processtimeout', 'local_assignmentaifeedback');

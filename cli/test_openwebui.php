@@ -97,11 +97,11 @@ try {
     $fileid = $client->upload_file($draftfile);
     cli_writeln('Uploaded: file id ' . $fileid);
 
-    $client->wait_until_processed($fileid);
+    $hascontent = $client->wait_until_processed($fileid);
     cli_writeln(sprintf('Processed after %.1f s', microtime(true) - $started));
 
     // Start and end of the text show whether the whole document was extracted.
-    $text = $client->get_file_content($fileid);
+    $text = $hascontent ? $client->get_file_content($fileid) : '';
     $length = core_text::strlen($text);
     cli_writeln(sprintf('Extracted %d characters after %.1f s', $length, microtime(true) - $started));
     cli_writeln('');
