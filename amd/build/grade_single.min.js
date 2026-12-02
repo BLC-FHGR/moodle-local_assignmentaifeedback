@@ -624,12 +624,8 @@ define(['jquery'], function($) {
                                             btn, originalText);
                                         return;
                                     }
-                                    // Show the new suggestion directly in the panel; nothing
-                                    // is written to the feedback field (advisory only).
-                                    if (response.feedback) {
-                                        loadedUserid = currentUserid;
-                                        renderPanel({feedback: response.feedback}, 'expand');
-                                    }
+                                    // The suggestion itself is only ever loaded through the
+                                    // feedback endpoint, which cleans it before it is shown.
                                     btn.prop('disabled', false).text(originalText);
                                     btn.data('force-regrade', false)
                                         .removeClass('btn-warning').addClass('btn-primary');

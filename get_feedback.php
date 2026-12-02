@@ -54,9 +54,18 @@ if ($record) {
 // The last grading run, if it failed. A successful run removes it.
 $error = \local_assignmentaifeedback\grader::get_error_record($assignment->get_instance()->id, $userid);
 
+// The suggestion is model output, and the model reads the student's submission: a
+// submission can make it emit arbitrary HTML, including scripts. The panel inserts the
+// feedback as HTML in the teacher's session, so it is cleaned here (HTMLPurifier through
+// format_text(), which keeps the headings and tables the panel styles) and never sent raw.
+$feedback = '';
+if ($record && (string) $record->feedback !== '') {
+    $feedback = format_text((string) $record->feedback, FORMAT_HTML, ['context' => $context]);
+}
+
 echo json_encode([
     'success'      => true,
-    'feedback'     => $record ? (string) $record->feedback : '',
+    'feedback'     => $feedback,
     'timemodified' => $record ? (int) $record->timemodified : 0,
     'stale'        => $stale,
     'error'        => $error ? (string) $error->errormessage : '',
