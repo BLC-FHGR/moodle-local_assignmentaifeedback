@@ -86,6 +86,16 @@ class restore_local_assignmentaifeedback_plugin extends restore_local_plugin {
         
         //error_log('AI Grade Restore Debug - after_execute - Assignment ID: ' . $newassignmentid);
         
+        // Switching the AI on is reserved to local/assignmentaifeedback:configure, which the
+        // teacher archetypes deliberately lack, while they may restore (and upload) backups.
+        // A backup file can be edited, so without that capability the configuration is
+        // restored switched off: the prompts stay visible in the assignment form for someone
+        // who may configure the AI to review and enable, but nothing is sent to the AI
+        // provider on the strength of a backup alone. This also applies to duplicating an
+        // activity, which runs through backup and restore.
+        $canconfigure = has_capability('local/assignmentaifeedback:configure',
+            context_module::instance($cmid), $this->task->get_userid());
+
         // Columns that exist in the current schema. Backups from older plugin
         // versions may carry removed fields (e.g. grade_level, grading_strictness,
         // legacy instructions); those are dropped here so the restore stays robust.
@@ -107,8 +117,19 @@ class restore_local_assignmentaifeedback_plugin extends restore_local_plugin {
                 }
             }
 
+            if (!$canconfigure) {
+                $data->enabled = 0;
+                $data->auto_grade = 0;
+                $data->student_feedback = 0;
+            }
+
             // Check if config already exists
             $existing = $DB->get_record('local_assignmentaifeedback_config', ['assignmentid' => $newassignmentid]);
+
+            if ($existing && !$canconfigure) {
+                // Leave a configuration that is already there as it is.
+                continue;
+            }
 
             if ($existing) {
                 //error_log('AI Grade Restore Debug - Updating existing record ID: ' . $existing->id);
