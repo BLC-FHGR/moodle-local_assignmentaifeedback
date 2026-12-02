@@ -397,6 +397,14 @@ define(['jquery'], function($) {
                 stale.setAttribute('role', 'status');
                 stale.style.display = 'none';
 
+                // Shown when the assignment sends the feedback directly to the student.
+                var student = document.createElement('div');
+                student.className = 'alert alert-info small assignmentaifeedback-feedback-panel-student';
+                student.setAttribute('role', 'status');
+                student.textContent = strings.studentvisible ||
+                    'This feedback is shown directly to the student below their submission.';
+                student.style.display = 'none';
+
                 var body = document.createElement('div');
                 body.className = 'assignmentaifeedback-feedback-panel-body';
 
@@ -404,6 +412,7 @@ define(['jquery'], function($) {
                 panel.appendChild(toolbar);
                 panel.appendChild(error);
                 panel.appendChild(stale);
+                panel.appendChild(student);
                 panel.appendChild(body);
 
                 var layout = loadLayout();
@@ -459,6 +468,9 @@ define(['jquery'], function($) {
                     ? (strings.stale || 'The submission was changed after this suggestion was generated.')
                     : (strings.staleauto || 'The submission was changed after this suggestion was generated.');
                 stalebox.style.display = (feedback && response.stale) ? '' : 'none';
+
+                panel.querySelector('.assignmentaifeedback-feedback-panel-student').style.display =
+                    (feedback && response.studentvisible) ? '' : 'none';
 
                 // Nothing to apply while there is only an error.
                 panel.querySelector('.assignmentaifeedback-feedback-panel-toolbar').style.display = feedback ? '' : 'none';

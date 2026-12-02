@@ -38,6 +38,18 @@ $capabilities = [
         ],
     ],
 
+    // See the AI feedback on one's own submission, on assignments whose AI settings send
+    // the feedback directly to the student. Removing it from a role (e.g. per course
+    // category) keeps students of that role from seeing the feedback even where a
+    // teacher switched the direct feedback on.
+    'local/assignmentaifeedback:viewownfeedback' => [
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [
+            'student' => CAP_ALLOW,
+        ],
+    ],
+
     // Switch the AI on for an assignment and edit its settings: the "KI-Bewertung" section
     // in the assignment form (enable, automatic grading, both prompts, the rubric file).
     //

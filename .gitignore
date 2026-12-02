@@ -15,3 +15,7 @@ Thumbs.db
 
 # Node (falls künftig AMD-Build-Tooling genutzt wird)
 node_modules/
+
+# Systemprompts und Beurteilungsraster sind kurs-/aufgabenspezifisch und werden
+# ausserhalb des Repositorys gepflegt (lokale Kopien hier bleiben unversioniert)
+/docs/prompt-und-raster/

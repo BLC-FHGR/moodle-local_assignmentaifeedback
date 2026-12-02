@@ -32,6 +32,7 @@ $string['assignmentaifeedback_help'] = 'Aktiviert die KI-gestützte Bewertungsun
 // Capabilities.
 $string['assignmentaifeedback:grade'] = 'KI zur Unterstützung der Bewertung von Abgaben verwenden';
 $string['assignmentaifeedback:configure'] = 'KI-Bewertung für eine Aufgabe aktivieren und deren Einstellungen bearbeiten';
+$string['assignmentaifeedback:viewownfeedback'] = 'KI-Feedback zur eigenen Abgabe sehen (bei Aufgaben mit Feedback direkt an Studierende)';
 
 // Warnhinweis im Aufgaben-Formular.
 $string['assignmentaifeedback_warning'] = 'Hinweis zur KI-Bewertung';
@@ -62,11 +63,11 @@ $string['backend_ai_manager'] = 'Local AI Manager (lokale Modelle)';
 $string['backend_core'] = 'Moodle Core AI-Subsystem';
 $string['setting_ai_manager_purpose'] = 'Local AI Manager: Verwendungszweck (Purpose)';
 $string['setting_ai_manager_purpose_desc'] = 'Nur relevant, wenn als Backend „Local AI Manager" gewählt ist. Der AI Grader sendet den Prompt über diesen Verwendungszweck. Das dabei verwendete Modell wird im Local AI Manager pro Verwendungszweck und Rolle festgelegt – wählen Sie den Zweck, dem Sie Ihr gewünschtes (lokales) Modell zugewiesen haben. Empfehlung: „feedback".';
-$string['setting_pdfmode_heading'] = 'PDF-Abgaben';
-$string['setting_pdfmode'] = 'Verarbeitung von PDF-Abgaben';
-$string['setting_pdfmode_desc'] = 'Wie PDF-Dateien einer Abgabe zur KI gelangen. <strong>Text in Moodle extrahieren</strong> (Standard) liest den Text mit pdftotext aus und sendet ihn über das gewählte KI-Backend. <strong>Als Datei an Open WebUI senden</strong> lädt jede PDF-Datei zu Open WebUI hoch. Open WebUI extrahiert den Inhalt mit der dort konfigurierten Engine und übergibt das ganze Dokument an das Modell; die Datei wird danach gelöscht. Beurteilungsraster, Onlinetext und andere Dateitypen werden immer in Moodle extrahiert.<br><strong>Voraussetzungen:</strong> Backend „Local AI Manager", und das KI-Tool, das dem obigen Verwendungszweck zugewiesen ist, nutzt den ChatGPT-Connector (OpenAI-kompatibel) mit einem Open-WebUI-Endpunkt, der auf /api/chat/completions endet. Endpunkt, API-Schlüssel und Modell werden aus diesem Tool übernommen, für die Rolle des Kontos, unter dem die Anfrage läuft. Mit dem Backend „Moodle Core AI-Subsystem" hat diese Einstellung keine Wirkung.<br><strong>Hinweis:</strong> Die Anfragen gehen direkt an Open WebUI, nicht über den Local AI Manager. Sie erscheinen nicht in dessen Anfrageprotokoll und zählen nicht gegen dessen Kontingente. Open WebUI fügt den Dateiinhalt über sein RAG-Template ein, das eigene Anweisungen enthalten kann (z. B. Quellenangaben); prüfen Sie es in Open WebUI unter Admin-Bereich > Einstellungen > Dokumente. Das Plugin fordert pro Datei den vollständigen Inhalt an; ignoriert Ihre Open-WebUI-Version dies, aktivieren Sie dort „Bypass Embedding and Retrieval".';
+$string['setting_pdfmode_heading'] = 'Datei-Abgaben';
+$string['setting_pdfmode'] = 'Verarbeitung von Datei-Abgaben';
+$string['setting_pdfmode_desc'] = 'Wie PDF-, DOCX- und PPTX-Dateien einer Abgabe ausgelesen werden. <strong>Text in Moodle extrahieren</strong> (Standard) liest den Text in Moodle aus (PDF mit pdftotext). <strong>Text von Open WebUI extrahieren lassen</strong> lädt diese Dateien zu Open WebUI hoch, lässt den Inhalt mit der dort konfigurierten Engine auslesen (z. B. Standard-Loader, Docling oder Tika), holt den Text zurück und löscht die Dateien wieder. In beiden Fällen setzt das Plugin den Text in den Prompt ein und sendet die Anfrage über das gewählte KI-Backend; die RAG-Vorlage von Open WebUI ist nicht beteiligt. Beurteilungsraster, Onlinetext und andere Dateitypen (TXT, ODT, DOC, PPT) werden immer in Moodle extrahiert.<br><strong>Voraussetzungen:</strong> Backend „Local AI Manager", und das KI-Tool, das dem obigen Verwendungszweck zugewiesen ist, nutzt den ChatGPT-Connector (OpenAI-kompatibel) mit einem Open-WebUI-Endpunkt, der auf /api/chat/completions endet. Endpunkt und API-Schlüssel werden aus diesem Tool übernommen, für die Rolle des Kontos, unter dem die Anfrage läuft. Mit dem Backend „Moodle Core AI-Subsystem" hat diese Einstellung keine Wirkung. Liegt Open WebUI auf einer internen Adresse oder einem anderen Port als 80/443, muss es in den HTTP-Sicherheitseinstellungen von Moodle erlaubt sein.<br><strong>Hinweis:</strong> Hochladen, Auslesen und Löschen der Dateien gehen direkt an Open WebUI und erscheinen nicht im Anfrageprotokoll des Local AI Manager; die Bewertungsanfrage selbst läuft wie gewohnt über den Local AI Manager.';
 $string['pdfmode_text'] = 'Text in Moodle extrahieren';
-$string['pdfmode_openwebui'] = 'Als Datei an Open WebUI senden';
+$string['pdfmode_openwebui'] = 'Text von Open WebUI extrahieren lassen';
 $string['error_ai_manager_missing'] = 'Das Plugin „local_ai_manager" ist nicht installiert oder nicht verfügbar. Installieren Sie es oder wählen Sie als Backend das Moodle Core AI-Subsystem.';
 
 
@@ -87,8 +88,8 @@ $string['error_openwebui_nomodel'] = 'Dem KI-Tool im Local AI Manager ist kein M
 $string['error_openwebui_restricted'] = 'Der Zugriff auf die KI-Tools ist eingeschränkt: {$a}';
 $string['error_openwebui_request'] = 'Anfrage an Open WebUI fehlgeschlagen ({$a->step}): {$a->message}';
 $string['error_openwebui_badresponse'] = 'Open WebUI hat eine unerwartete Antwort geliefert.';
-$string['error_openwebui_processing'] = 'Open WebUI konnte die PDF-Datei nicht verarbeiten: {$a}';
-$string['error_openwebui_processtimeout'] = 'Open WebUI hat die Verarbeitung der PDF-Datei nicht rechtzeitig abgeschlossen.';
+$string['error_openwebui_processing'] = 'Open WebUI konnte die Datei nicht verarbeiten: {$a}';
+$string['error_openwebui_processtimeout'] = 'Open WebUI hat die Verarbeitung der Datei nicht rechtzeitig abgeschlossen.';
 $string['js_queued'] = 'In der Warteschlange …';
 $string['js_pending_timeout'] = 'Der KI-Vorschlag wird noch im Hintergrund erstellt. Er erscheint in diesem Panel, sobald er fertig ist – Sie können die Seite verlassen und später zurückkehren.';
 
@@ -97,6 +98,32 @@ $string['assignmentaifeedback_instructions_with_rubric_field'] = 'KI-Anweisungen
 $string['assignmentaifeedback_instructions_with_rubric_field_help'] = 'Anweisungen an die KI, wenn ein Beurteilungsraster hochgeladen wurde. Diese Anweisungen steuern das Bewertungsverhalten vollständig – zusammen mit dem hochgeladenen Raster.';
 $string['assignmentaifeedback_instructions_without_rubric_field'] = 'KI-Anweisungen (ohne Beurteilungsraster)';
 $string['assignmentaifeedback_instructions_without_rubric_field_help'] = 'Anweisungen an die KI, wenn kein Raster hochgeladen wurde. Die KI bewertet dann anhand der Aufgabenstellung und dieser Anweisungen.';
+
+// Feedback direkt an Studierende (formative Abgaben).
+$string['assignmentaifeedback_student_feedback'] = 'Feedback direkt an Studierende';
+$string['assignmentaifeedback_student_feedback_help'] = 'Für formative Abgaben, z. B. Übungen in der Vorbereitungsphase. Nach jeder Abgabe erstellt die KI im Hintergrund ein Feedback und zeigt es der studierenden Person auf der Aufgabenseite in der Tabelle „Abgabestatus" an, ohne Prüfung durch Dozierende. Das gilt für Texteingabe und Datei-Upload. Das Feedback setzt keine Note.
+
+Es gelten die Anweisungen „KI-Anweisungen (Feedback an Studierende)"; ein hochgeladenes Beurteilungsraster wird mitgegeben. Ändert die studierende Person die Abgabe, entsteht ein neues Feedback, bis die maximale Anzahl erreicht ist. Damit mehrere Versuche möglich sind, müssen Studierende ihre Abgabe nach dem Abgeben noch bearbeiten können (z. B. ohne „Abgabe muss bestätigt werden").
+
+Voraussetzungen: ein laufender Cron und ein konfiguriertes Konto für die automatische Bewertung. Bis das Feedback erscheint, vergehen je nach Cron und Modell einige Minuten.';
+$string['assignmentaifeedback_instructions_student_field'] = 'KI-Anweisungen (Feedback an Studierende)';
+$string['assignmentaifeedback_instructions_student_field_help'] = 'Anweisungen an die KI, wenn das Feedback direkt an die Studierenden geht. Sie ersetzen die beiden anderen Anweisungsfelder. Formulieren Sie das Feedback lernorientiert, z. B.: Fehler benennen und erklären, Hinweise zur Verbesserung geben, aber keine Musterlösung liefern. Soll das Feedback in einer anderen Sprache als Deutsch erfolgen (z. B. bei Englisch-Übungen), schreiben Sie das hier hinein.';
+$string['assignmentaifeedback_student_max_runs'] = 'Maximale Anzahl Feedbacks pro Person';
+$string['assignmentaifeedback_student_max_runs_help'] = 'Wie oft eine studierende Person durch Abgeben ein neues Feedback erhalten kann. Ist die Anzahl erreicht, bleibt das letzte Feedback sichtbar und wird mit einem Hinweis versehen. Läufe, die Dozierende über die Schaltflächen starten, zählen nicht mit. Die Begrenzung schützt das KI-Kontingent und verhindert, dass die KI über viele Versuche als Lösungsgenerator genutzt wird.';
+$string['student_max_runs_unlimited'] = 'Unbegrenzt';
+$string['student_feedback_label'] = 'KI-Feedback';
+$string['student_feedback_notsubmitted'] = 'Das KI-Feedback wird nach der Abgabe erstellt.';
+$string['student_feedback_pending'] = 'Das Feedback wird erstellt. Das kann einige Minuten dauern; diese Seite aktualisiert sich von selbst.';
+$string['student_feedback_pending_long'] = 'Das Feedback braucht länger als üblich. Laden Sie die Seite später neu.';
+$string['student_feedback_stale'] = 'Die Abgabe wurde geändert. Das Feedback zur geänderten Fassung wird erstellt; bis dahin sehen Sie das Feedback zur vorherigen Fassung.';
+$string['student_feedback_limit'] = 'Die maximale Anzahl Feedbacks für diese Aufgabe ({$a}) ist erreicht. Das angezeigte Feedback bezieht sich auf eine frühere Fassung der Abgabe.';
+$string['student_feedback_failed'] = 'Das Feedback konnte nicht erstellt werden. Ihre Abgabe ist davon nicht betroffen. Wenden Sie sich bei Bedarf an die Lehrperson.';
+$string['student_feedback_disclaimer'] = 'Automatisch von einer KI erstellt, unverbindlich und ohne Einfluss auf die Bewertung. Es kann Fehler enthalten.';
+$string['student_feedback_created'] = 'Erstellt am {$a}';
+$string['student_feedback_runs'] = 'Feedback {$a->runs} von {$a->max}';
+$string['js_panel_student'] = 'Diese Aufgabe zeigt das KI-Feedback den Studierenden direkt unter ihrer Abgabe an. Ein neu erstellter Vorschlag ist sofort für die studierende Person sichtbar.';
+$string['assignmentaifeedback_instructions_student'] = 'Standard-Anweisungen (Feedback an Studierende)';
+$string['assignmentaifeedback_instructions_student_desc'] = 'Standardanweisungen für Aufgaben, die das KI-Feedback direkt an die Studierenden geben. Dieser Text wird in neue Aufgaben übernommen.';
 
 // Globale Default-Instruktionen (Einstellungsseite).
 $string['assignmentaifeedback_instructions_with_rubric'] = 'Standard-Anweisungen (mit Raster)';
@@ -121,15 +148,17 @@ $string['prompt_framing_heading'] = 'RAHMENBEDINGUNGEN:';
 $string['prompt_max_points'] = 'Maximal erreichbare Punktzahl: {$a}.';
 $string['prompt_recommendation_only'] = 'Gib eine begründete Punkteempfehlung ab. Es wird keine abschliessende Note vergeben – die finale Bewertung nehmen die Dozierenden vor.';
 $string['prompt_address_language'] = 'Das Feedback richtet sich an die Dozierenden, nicht an die studierende Person. Antworte auf Deutsch, sachlich und auf Hochschulniveau, ohne direkte Ansprache.';
+$string['prompt_student_formative'] = 'Das Feedback geht direkt an die studierende Person und dient dem Lernen. Es fliesst in keine Bewertung ein; vergib keine Punkte und keine Note, ausser die Anweisungen verlangen es ausdrücklich.';
+$string['prompt_student_address'] = 'Sprich die studierende Person direkt mit "Sie" an. Antworte sachlich, verständlich und auf Hochschulniveau, auf Deutsch, sofern die Anweisungen keine andere Sprache verlangen.';
 
 // Datei-/Extraktionshinweise.
 $string['file_submission_separator'] = '--- Inhalt der Datei-Abgabe ---';
 $string['file_label'] = 'Datei: {$a}';
 $string['slide_label'] = 'Folie {$a}:';
-$string['pdf_rubric_fallback'] = 'PDF-Raster: {$a}';
 $string['unsupported_file_type'] = 'Dateityp wird für die KI-Bewertung nicht unterstützt: {$a}';
-$string['extraction_unavailable'] = 'Textextraktion für diese Datei nicht verfügbar: {$a}';
-$string['extraction_error'] = 'Fehler bei der Textextraktion: {$a}';
+$string['error_pdftotext_missing'] = 'Die PDF-Datei «{$a}» konnte nicht gelesen werden: pdftotext ist auf dem Server nicht verfügbar. Die KI wurde nicht angefragt. Bitte wenden Sie sich an die Moodle-Administration (Paket poppler-utils, oder Einstellung „Text von Open WebUI extrahieren lassen").';
+$string['error_pdf_notext'] = 'Die PDF-Datei «{$a}» enthält keinen auslesbaren Text, z. B. weil sie aus eingescannten Seiten besteht. Die KI wurde nicht angefragt.';
+$string['error_file_unreadable'] = 'Die Datei «{$a}» konnte nicht gelesen werden oder enthält keinen Text. Die KI wurde nicht angefragt.';
 
 // Status- und Fehlermeldungen.
 $string['no_ungraded'] = 'Keine offenen Abgaben gefunden, für die noch kein Feedback vorliegt.';
@@ -139,7 +168,6 @@ $string['error_no_submission'] = 'Diese studierende Person hat noch keinen Text 
 $string['error_no_feedback'] = 'Die KI hat kein Feedback zurückgegeben.';
 $string['error_invalid_action'] = 'Ungültige Aktion.';
 $string['ai_error'] = 'Fehler des KI-Dienstes: {$a}';
-$string['rubric_parse_error'] = 'Fehler beim Auslesen des Rasters: {$a}';
 
 // JavaScript-Texte (aus PHP übergeben).
 $string['js_grading_single'] = 'Bewertung läuft …';
@@ -174,6 +202,7 @@ $string['privacy:metadata:local_assignmentaifeedback_feedback'] = 'Vom Plugin ge
 $string['privacy:metadata:local_assignmentaifeedback_feedback:userid'] = 'Die ID der studierenden Person, zu deren Abgabe der Vorschlag gehört.';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:feedback'] = 'Der von der KI erzeugte Feedback-Vorschlag.';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:submissionhash'] = 'Ein Fingerabdruck des Abgabeinhalts, aus dem der Vorschlag erstellt wurde. Damit wird eine geänderte Abgabe erkannt.';
+$string['privacy:metadata:local_assignmentaifeedback_feedback:runcount'] = 'Wie oft die studierende Person durch Abgeben ein Feedback erhalten hat (bei Aufgaben mit Feedback direkt an Studierende).';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:timecreated'] = 'Zeitpunkt der Erstellung des Vorschlags.';
 $string['privacy:metadata:local_assignmentaifeedback_feedback:timemodified'] = 'Zeitpunkt der letzten Aktualisierung des Vorschlags.';
 $string['privacy:metadata:local_assignmentaifeedback_error'] = 'Der letzte fehlgeschlagene Bewertungslauf pro Abgabe. Er wird Dozierenden angezeigt, bis ein Lauf gelingt.';

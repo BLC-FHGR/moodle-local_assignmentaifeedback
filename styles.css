@@ -172,6 +172,39 @@
     display: none;
 }
 
+/* Notice in the teacher panel: the feedback is shown to the student directly. */
+.assignmentaifeedback-feedback-panel-student {
+    margin: 0;
+    padding: 6px 12px;
+    border-width: 0 0 1px 0;
+    border-radius: 0;
+}
+
+.assignmentaifeedback-feedback-panel.assignmentaifeedback-collapsed .assignmentaifeedback-feedback-panel-student {
+    display: none;
+}
+
+/* Student view: AI feedback row in the submission status table. */
+.path-mod-assign .local_assignmentaifeedback-student-feedback > :last-child {
+    margin-bottom: 0.25rem;
+}
+
+.path-mod-assign .local_assignmentaifeedback-student-feedback table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+/* Feedback on an earlier version of the submission. */
+.path-mod-assign .local_assignmentaifeedback-outdated {
+    opacity: 0.6;
+}
+
+/* Fallback block when the submission status table is not found. */
+.path-mod-assign .local_assignmentaifeedback-student-box {
+    margin: 1rem 0;
+}
+
 @media (max-width: 768px) {
     .assignmentaifeedback-feedback-panel {
         top: 0;

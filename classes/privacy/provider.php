@@ -72,6 +72,7 @@ class provider implements
             'userid' => 'privacy:metadata:local_assignmentaifeedback_feedback:userid',
             'feedback' => 'privacy:metadata:local_assignmentaifeedback_feedback:feedback',
             'submissionhash' => 'privacy:metadata:local_assignmentaifeedback_feedback:submissionhash',
+            'runcount' => 'privacy:metadata:local_assignmentaifeedback_feedback:runcount',
             'timecreated' => 'privacy:metadata:local_assignmentaifeedback_feedback:timecreated',
             'timemodified' => 'privacy:metadata:local_assignmentaifeedback_feedback:timemodified',
         ], 'privacy:metadata:local_assignmentaifeedback_feedback');
@@ -157,6 +158,7 @@ class provider implements
                 $data = (object) [
                     'feedback' => format_text($record->feedback, FORMAT_HTML),
                     'submissionhash' => $record->submissionhash,
+                    'runcount' => (int) ($record->runcount ?? 0),
                     'timecreated' => transform::datetime($record->timecreated),
                     'timemodified' => transform::datetime($record->timemodified),
                 ];

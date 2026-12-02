@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Test the Open WebUI connection: upload a PDF, wait for processing, chat, delete.
+ * Test the Open WebUI connection: upload a file, wait for processing, fetch the text, delete.
  *
  * @package    local_assignmentaifeedback
  * @copyright  2026 Anpassung Hochschulkontext FH Graubünden
@@ -42,11 +42,11 @@ if ($options['help'] || $options['file'] === '' || $options['user'] === '') {
 
 Takes endpoint, API key and model from the Local AI Manager tool assigned to the
 configured purpose, for the role of the given user, and runs the same access checks
-as a grading run. Then uploads the PDF, waits for Open WebUI to process it, asks the
-model about it with a fixed prompt and deletes the file again.
+as a grading run. Then uploads the file, waits for Open WebUI to process it, prints
+the start and end of the extracted text and deletes the file again.
 
 Options:
-  -f, --file=PATH     PDF file to send
+  -f, --file=PATH     PDF, DOCX or PPTX file to send
   -u, --user=NAME     Username to run as (e.g. the account for automatic grading)
       --cmid=ID       Course module to run the access checks in (default: system context)
   -h, --help          Print this help
@@ -71,10 +71,6 @@ if (!$user || $user->deleted || $user->suspended) {
 $context = $options['cmid'] ? context_module::instance((int) $options['cmid']) : context_system::instance();
 
 $purpose = get_config('local_assignmentaifeedback', 'ai_manager_purpose') ?: 'feedback';
-
-// A check of the end of the document shows whether Open WebUI passed the whole document:
-// with retrieval instead of the full content, the last sentence is often missing.
-$prompt = 'Summarise the attached document in three sentences. Then quote its last sentence verbatim.';
 
 $fs = get_file_storage();
 $draftfile = null;
@@ -101,15 +97,28 @@ try {
     $fileid = $client->upload_file($draftfile);
     cli_writeln('Uploaded: file id ' . $fileid);
 
-    $client->wait_until_processed($fileid);
+    $hascontent = $client->wait_until_processed($fileid);
     cli_writeln(sprintf('Processed after %.1f s', microtime(true) - $started));
 
-    $answer = $client->chat('', $prompt, [$fileid]);
-    cli_writeln(sprintf('Answer after %.1f s:', microtime(true) - $started));
+    // Start and end of the text show whether the whole document was extracted.
+    $text = $hascontent ? $client->get_file_content($fileid) : '';
+    $length = core_text::strlen($text);
+    cli_writeln(sprintf('Extracted %d characters after %.1f s', $length, microtime(true) - $started));
     cli_writeln('');
-    cli_writeln($answer);
+    if ($length <= 1200) {
+        cli_writeln($text);
+    } else {
+        cli_writeln(core_text::substr($text, 0, 600));
+        cli_writeln('');
+        cli_writeln('[...]');
+        cli_writeln('');
+        cli_writeln(core_text::substr($text, -600));
+    }
     cli_writeln('');
-    $exitcode = 0;
+    $exitcode = trim($text) === '' ? 1 : 0;
+    if ($exitcode) {
+        cli_problem('Open WebUI found no text in the file.');
+    }
 
 } catch (\Throwable $e) {
     cli_problem('Failed: ' . $e->getMessage());

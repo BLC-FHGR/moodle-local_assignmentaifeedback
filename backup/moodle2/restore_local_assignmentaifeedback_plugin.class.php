@@ -91,7 +91,8 @@ class restore_local_assignmentaifeedback_plugin extends restore_local_plugin {
         // legacy instructions); those are dropped here so the restore stays robust.
         $allowedfields = [
             'id', 'assignmentid', 'enabled', 'auto_grade', 'instructions_with_rubric',
-            'instructions_without_rubric', 'rubricfile', 'timecreated', 'timemodified',
+            'instructions_without_rubric', 'student_feedback', 'instructions_student', 'student_max_runs',
+            'rubricfile', 'timecreated', 'timemodified',
         ];
 
         // Process all stored configs

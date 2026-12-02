@@ -3,6 +3,64 @@
 Änderungen an der FHGR-Fassung von `local_assignmentaifeedback` (bis v2.6.0-fhgr:
 `local_aigrade`). Einträge vor v3.0.0-fhgr nennen weiterhin die damaligen Namen.
 
+## v3.7.0-fhgr - 2026-12-02
+**Open WebUI can extract submission files, and unreadable files stop the run.**
+Previously a PDF that `pdftotext` could not read reached the AI as the placeholder line
+"PDF rubric: <file name>", so the model graded an empty submission.
+- The setting `pdfmode` ("Processing of file submissions") now takes effect. With "Let
+  Open WebUI extract the text", PDF, DOCX and PPTX files of a submission are uploaded to
+  Open WebUI, processed there with its configured engine, their text is fetched
+  (`/api/v1/files/{id}/data/content`) and the files are deleted again, also when a step
+  fails. The text goes into the prompt like any other submission text, and the grading
+  request goes through Local AI Manager as before. Attaching the files to a chat request
+  instead was tried first and dropped: Open WebUI then wraps the document in its RAG
+  template, whose rules (citations `[1]`, no tags in the answer, own knowledge allowed)
+  collide with the grading prompt and its HTML output.
+- `openwebui_client::get_file_content()` replaces `chat()`. `cli/test_openwebui.php`
+  prints the start and end of the extracted text instead of asking the model.
+- A rubric or submission file that yields no text stops the run before the AI is asked,
+  with its own message: `pdftotext` missing (`exec()` disabled or exit code 127), a PDF
+  without a text layer (e.g. scanned pages), or a file that cannot be read or is empty
+  (e.g. an old `.doc`/`.ppt`). The run is not retried. New
+  `local\unreadable_file_exception`.
+- Open WebUI does not return empty text for a file without text (e.g. a PDF of scanned
+  pages): it marks the processing as failed with "The content provided is empty". This
+  case now counts as an unreadable file too, instead of a processing error that Moodle
+  retried in vain. `openwebui_client::wait_until_processed()` returns false for it.
+- A submission with nothing but unsupported file types counts as "no submission".
+- A queued run for an assignment that was deleted in the meantime (course module with
+  `deletioninprogress`) is skipped. Previously it failed with "Invalid course module ID"
+  and Moodle retried it again and again.
+- Strings: new `error_pdftotext_missing`, `error_pdf_notext`, `error_file_unreadable`;
+  removed the unused `pdf_rubric_fallback`, `extraction_unavailable`, `extraction_error`,
+  `rubric_parse_error`. The `pdfmode` setting and the Open WebUI processing errors now
+  speak of files, not PDF files; the Open WebUI option is renamed.
+- No database changes.
+
+## v3.6.0-fhgr - 2026-11-30
+**Optional: AI feedback directly to students.** For formative submissions such as exercises
+in a preparation phase, the feedback is shown to the student after submitting, without a
+teacher reviewing it first.
+- New per-assignment settings: "Feedback directly to students", "AI instructions
+  (feedback to students)" and "Maximum number of feedbacks per student" (default 5,
+  or unlimited). New site default for the student instructions.
+- Every submission queues a run, also without "Grade automatically on submission".
+  Moodle fires the submission event on saving when no submit button is required, so
+  online text without a submit button works too.
+- The student sees a row "AI feedback" in the submission status table on the assignment
+  page: being generated (the page polls `get_own_feedback.php`), the feedback with a
+  non-binding notice, time and run counter, feedback on an earlier version while the new
+  one is generated, limit reached, or failed. Without the table, a block below it.
+- The feedback is cleaned with `format_text()` before it is shown to the student.
+- The prompt framing switches: address the student with "Sie", no points unless the
+  instructions ask for them, German unless the instructions ask for another language.
+- Only runs triggered by submitting count against the limit (`runcount` in the feedback
+  table); runs teachers start with the buttons do not. The teacher panel notes that the
+  feedback is visible to the student.
+- New capability `local/assignmentaifeedback:viewownfeedback` (student archetype).
+- DB: `student_feedback`, `instructions_student`, `student_max_runs` in the config table,
+  `runcount` in the feedback table. Backup/restore and the privacy provider cover them.
+
 ## v3.5.1-fhgr - 2026-11-30
 **The AI feedback is framed for the teacher, not the student.** The framing line the plugin
 appends to every prompt asked the model to address the student directly (in German with
