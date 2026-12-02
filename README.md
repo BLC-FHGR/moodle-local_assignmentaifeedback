@@ -244,7 +244,7 @@ und erscheint nicht im offiziellen Feedback-Bereich.
 - [`CHANGELOG.md`](CHANGELOG.md) – Änderungen der FHGR-Fassung
 - [`CHANGELOG-upstream.md`](CHANGELOG-upstream.md) – Changelog des Upstream-Plugins bis v1.7.2
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) – Weiterentwicklung
-- [`docs/prompt-und-raster/`](docs/prompt-und-raster/) – versionierter System-Prompt und LN1-Beurteilungsraster
+- Systemprompts und Beurteilungsraster sind kurs- bzw. aufgabenspezifisch und werden **nicht** in diesem Repository gepflegt (`docs/prompt-und-raster/` ist in `.gitignore`). Sie werden pro Aufgabe im Feld „KI-Anweisungen“ bzw. als Raster-Datei hinterlegt.
 - [`docs/local_ai_manager-patch.md`](docs/local_ai_manager-patch.md) – benötigter Patch am `local_ai_manager`
 
 ## Credits & Lizenz
