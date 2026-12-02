@@ -376,7 +376,6 @@ function local_assignmentaifeedback_before_footer() {
     
     // Determine if we're on individual grading page or bulk grading page
     $action = optional_param('action', '', PARAM_ALPHA);
-    $userid = optional_param('userid', 0, PARAM_INT);
     $is_individual = ($action === 'grader');
     
     // Get custom AI name
@@ -390,7 +389,9 @@ function local_assignmentaifeedback_before_footer() {
     
     // Load appropriate AMD module
     if ($is_individual) {
-        $url = new moodle_url('/local/assignmentaifeedback/grade_single.php', ['id' => $cm->id, 'userid' => $userid]);
+        // No userid here: the grader switches students without reloading the page, so the
+        // module adds the student currently on screen to every request itself.
+        $url = new moodle_url('/local/assignmentaifeedback/grade_single.php', ['id' => $cm->id]);
         $button_text = get_string('button_grade_single', 'local_assignmentaifeedback', $ai_name);
 
         $strings = [

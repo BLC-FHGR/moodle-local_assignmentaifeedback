@@ -48,10 +48,17 @@ define(['jquery', 'core/notification'], function($, Notification) {
                         var btn = $(this);
                         var originalText = btn.text();
 
-                        // Get group parameter from current page URL
+                        // Group selected on the current page, if any. Only a non-negative
+                        // integer is passed on, encoded, so nothing else from the address bar
+                        // reaches the request; the server validates it against the user's groups.
                         var urlParams = new URLSearchParams(window.location.search);
-                        var groupParam = urlParams.get('group') || '';
-                        var groupQuery = groupParam ? '&group=' + groupParam : '';
+                        var group = parseInt(urlParams.get('group'), 10);
+                        var requestUrl = new URL(buttonUrl, window.location.href);
+                        requestUrl.searchParams.set('action', 'grade');
+                        requestUrl.searchParams.set('sesskey', sesskey);
+                        if (group >= 0) {
+                            requestUrl.searchParams.set('group', String(group));
+                        }
 
                         if (!confirm(strings.confirmbulk ||
                                 'Grade all pending submissions with AI? This may take a few moments.')) {
@@ -61,7 +68,7 @@ define(['jquery', 'core/notification'], function($, Notification) {
                         btn.prop('disabled', true).text(strings.inprogress || 'Grading all submissions...');
 
                         $.ajax({
-                            url: buttonUrl + '&action=grade&sesskey=' + sesskey + groupQuery,
+                            url: requestUrl.toString(),
                             method: 'POST',
                             dataType: 'json',
                             success: function(response) {

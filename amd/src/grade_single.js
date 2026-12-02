@@ -60,9 +60,23 @@ define(['jquery'], function($) {
                 }
             };
 
+            // The student currently shown in the grader. The grader keeps the 'userid'
+            // parameter of the page URL up to date when the teacher moves on to another
+            // student, so it is read on every use. Only a positive integer is accepted
+            // ('0' otherwise), so nothing else from the address bar reaches a request.
             var getUserId = function() {
                 var urlParams = new URLSearchParams(window.location.search);
-                return urlParams.get('userid') || '0';
+                var userid = parseInt(urlParams.get('userid'), 10);
+                return (userid > 0) ? String(userid) : '0';
+            };
+
+            // Add parameters to an endpoint URL, encoded, replacing any of the same name.
+            var buildUrl = function(base, params) {
+                var url = new URL(base, window.location.href);
+                Object.keys(params).forEach(function(name) {
+                    url.searchParams.set(name, params[name]);
+                });
+                return url.toString();
             };
 
             var isEmptyContent = function(html) {
@@ -491,8 +505,13 @@ define(['jquery'], function($) {
                 if (!feedbackUrl) {
                     return;
                 }
+                if (userid === '0') {
+                    // No student selected (yet).
+                    renderPanel(null, 'collapse');
+                    return;
+                }
                 $.ajax({
-                    url: feedbackUrl + '&userid=' + userid + '&sesskey=' + sesskey,
+                    url: buildUrl(feedbackUrl, {userid: userid, sesskey: sesskey}),
                     method: 'GET',
                     dataType: 'json',
                     success: function(response) {
@@ -545,7 +564,7 @@ define(['jquery'], function($) {
                     }
 
                     $.ajax({
-                        url: feedbackUrl + '&userid=' + userid + '&sesskey=' + sesskey,
+                        url: buildUrl(feedbackUrl, {userid: userid, sesskey: sesskey}),
                         method: 'GET',
                         dataType: 'json',
                         complete: function(xhr) {
@@ -600,15 +619,20 @@ define(['jquery'], function($) {
                         var originalText = btn.text();
                         var forceRegrade = btn.data('force-regrade');
 
+                        // Always the student on screen now, not the one the page was opened for.
+                        var currentUserid = getUserId();
+                        if (currentUserid === '0') {
+                            alert((strings.errorprefix || 'Error: ') + (strings.errorunknown || 'Unknown error occurred'));
+                            return;
+                        }
+
                         btn.prop('disabled', true).text(strings.inprogress || 'Grading...');
 
-                        var currentUserid = getUserId();
-
-                        var url = buttonUrl.replace('userid=0', 'userid=' + currentUserid) +
-                            '&action=grade&sesskey=' + sesskey;
+                        var params = {userid: currentUserid, action: 'grade', sesskey: sesskey};
                         if (forceRegrade) {
-                            url += '&force_regrade=1';
+                            params.force_regrade = 1;
                         }
+                        var url = buildUrl(buttonUrl, params);
 
                         $.ajax({
                             url: url,
