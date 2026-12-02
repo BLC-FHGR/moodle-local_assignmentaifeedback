@@ -166,6 +166,26 @@ class autograde_task extends \core\task\adhoc_task {
             return;
         }
 
+        // One run per submission at a time. Two runners could otherwise grade the same
+        // submission at once (a manual regrade while the automatic run is still going, two
+        // teachers clicking together): two AI requests, and the second insert of the
+        // suggestion hits the unique index. A run that finds the lock taken fails and is
+        // retried by Moodle later; by then a plain run finds the fresh suggestion and skips.
+        $lockfactory = \core\lock\lock_config::get_lock_factory('local_assignmentaifeedback');
+        $lock = $lockfactory->get_lock('grade_' . $cm->instance . '_' . (int) $data->userid, 5);
+        if (!$lock) {
+            mtrace('local_assignmentaifeedback autograde: userid=' . $data->userid
+                . ' is being graded by another run - retried later.');
+            throw new \moodle_exception('error_run_in_progress', 'local_assignmentaifeedback');
+        }
+        // A run that held the lock until now may have used up the student's last run.
+        if ($countrun && \local_assignmentaifeedback\grader::student_runs_exhausted($config, $cm->instance, $data->userid)) {
+            $lock->release();
+            mtrace('local_assignmentaifeedback autograde: userid=' . $data->userid
+                . ' used up the feedback runs of this assignment - skipped.');
+            return;
+        }
+
         // Run as that user (so capability/quota checks apply to a real account).
         self::setup_user($graderuser, $course);
 
@@ -208,6 +228,7 @@ class autograde_task extends \core\task\adhoc_task {
         } finally {
             $restoretimeout();
             self::setup_user(null, null);
+            $lock->release();
         }
     }
 

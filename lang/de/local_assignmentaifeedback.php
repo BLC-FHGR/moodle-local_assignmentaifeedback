@@ -80,6 +80,7 @@ $string['setting_autograde_timeout'] = 'Zeitlimit für Hintergrund-Anfragen';
 $string['setting_autograde_timeout_desc'] = 'Wie lange eine KI-Anfrage der automatischen Bewertung dauern darf. Das site-weite Zeitlimit des Local AI Manager („requesttimeout", Standard 60 Sekunden) ist auf interaktive Anfragen ausgelegt und für lange Raster-Prompts zu kurz – die Hintergrund-Bewertung bricht dann mit „Die API hat zu lange gebraucht" ab. Dieser Wert gilt nur für den Ad-hoc-Task und nur für das Backend „Local AI Manager"; die site-weite Einstellung bleibt unverändert. 0 = site-weites Zeitlimit verwenden.';
 $string['task_autograde'] = 'KI-Bewertung im Hintergrund (AI Grader)';
 $string['error_autograde_failed'] = 'Die KI-Bewertung ist fehlgeschlagen und wird erneut versucht: {$a}';
+$string['error_run_in_progress'] = 'Für diese Abgabe läuft bereits eine andere Bewertung. Dieser Lauf wird später erneut versucht.';
 $string['error_queue_failed'] = 'Die Bewertung konnte nicht in die Warteschlange gestellt werden. Bitte erneut versuchen.';
 $string['error_no_grader_account'] = 'Es wurde kein gültiges Konto gefunden, unter dem die KI-Anfrage laufen kann. Bitte die Plugin-Einstellung „Konto für automatische Bewertung" oder die Berechtigungen der Person prüfen, die den Lauf gestartet hat.';
 $string['error_openwebui_tool'] = 'Das KI-Tool, das im Local AI Manager dem Verwendungszweck „{$a}" zugewiesen ist, ist kein Open-WebUI-Endpunkt. Es muss den ChatGPT-Connector (ohne Azure) mit einem Endpunkt nutzen, der auf /api/chat/completions endet.';

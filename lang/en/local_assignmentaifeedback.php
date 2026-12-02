@@ -81,6 +81,7 @@ $string['setting_autograde_timeout'] = 'Timeout for background requests';
 $string['setting_autograde_timeout_desc'] = 'How long an AI request made by automatic grading may take. The site-wide Local AI Manager timeout ("requesttimeout", 60 seconds by default) is meant for interactive requests and is too short for long rubric prompts - background grading then aborts with "The API took too long to process your request". This value applies to the ad-hoc task only and only to the "Local AI Manager" backend; the site-wide setting is left untouched. 0 = use the site-wide timeout.';
 $string['task_autograde'] = 'Background AI grading (AI Grader)';
 $string['error_autograde_failed'] = 'AI grading failed and will be retried: {$a}';
+$string['error_run_in_progress'] = 'Another grading run for this submission is in progress. This run is retried later.';
 $string['error_queue_failed'] = 'The grading run could not be queued. Please try again.';
 $string['error_no_grader_account'] = 'No valid account was found to run the AI request under. Check the plugin setting "Account for automatic grading" or the permissions of the person who started the run.';
 $string['error_openwebui_tool'] = 'The AI tool assigned to the purpose "{$a}" in Local AI Manager is not an Open WebUI endpoint. It has to use the ChatGPT connector (without Azure) with an endpoint ending in /api/chat/completions.';
