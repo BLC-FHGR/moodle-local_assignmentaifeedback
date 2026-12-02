@@ -339,7 +339,19 @@ class grader {
      * @return array Array of submissions keyed by userid
      */
     public function get_pending_submissions() {
-        $groupid     = optional_param('group', 0, PARAM_INT);
+        $cm = $this->assignment->get_course_module();
+
+        // The active group as core validates it: a 'group' request parameter only takes
+        // effect if the current user may select that group, and "all participants" (0)
+        // only with visible groups or moodle/site:accessallgroups. Taking the raw
+        // parameter would let a teacher restricted to their own group queue every group.
+        $groupid = (int) groups_get_activity_group($cm, true);
+        if (!$groupid && groups_get_activity_groupmode($cm) == SEPARATEGROUPS
+                && !has_capability('moodle/site:accessallgroups', $this->context)) {
+            // Separate groups but no group this user may see: nothing to grade.
+            return [];
+        }
+
         $participants = $this->assignment->list_participants($groupid, false);
         $pending     = [];
 
@@ -360,6 +372,21 @@ class grader {
         }
 
         return $pending;
+    }
+
+    /**
+     * Whether the current user may see the given student under the activity's group mode.
+     *
+     * With separate groups, a user without moodle/site:accessallgroups only sees students
+     * who share a group with them. The per-student endpoints take the student's id from
+     * the request, so they must check this before reading or queueing anything.
+     *
+     * @param int $userid The student
+     * @return bool
+     */
+    public function can_access_user($userid) {
+        return groups_user_groups_visible($this->assignment->get_course(), (int) $userid,
+            $this->assignment->get_course_module());
     }
 
     /**

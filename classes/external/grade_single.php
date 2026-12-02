@@ -109,6 +109,15 @@ class grade_single extends external_api {
         // afterwards, e.g. via the plugin's feedback panel.
         $assignmentid = $assignment->get_instance()->id;
 
+        // With separate groups, only students in one of the caller's groups may be graded.
+        $grader = new \local_assignmentaifeedback\grader($assignment, $context, $aiconfig);
+        if (!$grader->can_access_user($params['userid'])) {
+            return [
+                'success' => false,
+                'error'   => get_string('error_user_not_accessible', 'local_assignmentaifeedback'),
+            ];
+        }
+
         if (empty($params['forceregrade'])
                 && \local_assignmentaifeedback\grader::get_stored_feedback_record($assignmentid, $params['userid'])) {
             return [

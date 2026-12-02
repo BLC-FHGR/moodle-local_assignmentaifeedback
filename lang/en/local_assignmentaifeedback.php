@@ -166,6 +166,7 @@ $string['error_file_unreadable'] = 'The file "{$a}" could not be read or contain
 $string['no_ungraded'] = 'No pending submissions found that still need feedback.';
 $string['already_has_feedback'] = 'This submission already has feedback. Click again to regenerate it.';
 $string['assignmentaifeedback_disabled'] = 'AI grading is not enabled for this assignment.';
+$string['error_user_not_accessible'] = 'This student is not in one of your groups.';
 $string['error_no_submission'] = 'This student has not submitted any text yet. You may need to refresh the page if a submission exists.';
 $string['error_no_feedback'] = 'The AI did not return feedback.';
 $string['error_invalid_action'] = 'Invalid action.';

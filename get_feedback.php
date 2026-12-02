@@ -40,14 +40,21 @@ require_capability('local/assignmentaifeedback:grade', $context);
 
 $assignment = new assign($context, $cm, $course);
 
-$record = \local_assignmentaifeedback\grader::get_stored_feedback_record($assignment->get_instance()->id, $userid);
-
 $aiconfig = $DB->get_record('local_assignmentaifeedback_config', ['assignmentid' => $assignment->get_instance()->id]);
+$grader = new \local_assignmentaifeedback\grader($assignment, $context, $aiconfig ?: new stdClass());
+
+// The student comes from the request: with separate groups, only students in one of the
+// teacher's groups may be looked at.
+if (!$grader->can_access_user($userid)) {
+    echo json_encode(['success' => false, 'error' => get_string('error_user_not_accessible', 'local_assignmentaifeedback')]);
+    die();
+}
+
+$record = \local_assignmentaifeedback\grader::get_stored_feedback_record($assignment->get_instance()->id, $userid);
 
 // Whether the suggestion was generated from an earlier version of the submission.
 $stale = false;
 if ($record) {
-    $grader = new \local_assignmentaifeedback\grader($assignment, $context, $aiconfig ?: new stdClass());
     $stale = $grader->is_feedback_stale($record, $userid);
 }
 

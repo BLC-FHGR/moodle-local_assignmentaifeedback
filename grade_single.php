@@ -62,11 +62,18 @@ if ($action === 'grade') {
     // the web server request timeout allows, and holding a web server process for
     // minutes per click does not scale. Instead the same ad-hoc task the automatic
     // grading uses is queued, and the feedback panel polls for the result.
-    $existing = \local_assignmentaifeedback\grader::get_stored_feedback_record($assignmentid, $userid);
+    $grader = new \local_assignmentaifeedback\grader($assignment, $context, $aiconfig);
+
+    // The student comes from the request: with separate groups, only students in one of
+    // the teacher's groups may be graded.
+    if (!$grader->can_access_user($userid)) {
+        echo json_encode(['success' => false, 'error' => get_string('error_user_not_accessible', 'local_assignmentaifeedback')]);
+        die();
+    }
 
     // A suggestion for an earlier version of the submission is regenerated without
     // asking: it no longer describes what the student handed in.
-    $grader = new \local_assignmentaifeedback\grader($assignment, $context, $aiconfig);
+    $existing = \local_assignmentaifeedback\grader::get_stored_feedback_record($assignmentid, $userid);
 
     if (!$force_regrade && $existing && !$grader->is_feedback_stale($existing, $userid)) {
         echo json_encode([

@@ -165,6 +165,7 @@ $string['error_file_unreadable'] = 'Die Datei «{$a}» konnte nicht gelesen werd
 $string['no_ungraded'] = 'Keine offenen Abgaben gefunden, für die noch kein Feedback vorliegt.';
 $string['already_has_feedback'] = 'Für diese Abgabe liegt bereits ein Feedback vor. Klicken Sie erneut, um es neu zu erstellen.';
 $string['assignmentaifeedback_disabled'] = 'Die KI-Bewertung ist für diese Aufgabe nicht aktiviert.';
+$string['error_user_not_accessible'] = 'Diese studierende Person gehört keiner Ihrer Gruppen an.';
 $string['error_no_submission'] = 'Diese studierende Person hat noch keinen Text eingereicht. Laden Sie die Seite ggf. neu, falls eine Abgabe vorliegt.';
 $string['error_no_feedback'] = 'Die KI hat kein Feedback zurückgegeben.';
 $string['error_invalid_action'] = 'Ungültige Aktion.';
