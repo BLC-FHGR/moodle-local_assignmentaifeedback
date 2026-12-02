@@ -43,6 +43,23 @@ class grader {
      */
     const OPENWEBUI_FILE_TYPES = ['pdf', 'docx', 'pptx'];
 
+    /**
+     * @var int Most bytes read uncompressed from the XML parts of one DOCX/PPTX/ODT file.
+     *  The parts are read into memory in one piece, and a small archive can inflate to
+     *  gigabytes (zip bomb), which would end the cron process with a memory error.
+     */
+    const MAX_XML_BYTES = 20 * 1024 * 1024;
+
+    /** @var int Seconds an external extractor (pdftotext, docx2txt) may run on one file. */
+    const EXTRACT_TIMEOUT = 120;
+
+    /**
+     * @var int Most characters of submission text put into the prompt. Longer text is cut
+     *  off with a note, rather than producing a prompt the model rejects or that uses up
+     *  the quota.
+     */
+    const MAX_SUBMISSION_CHARS = 200000;
+
     /** @var \assign The assignment object */
     private $assignment;
 
@@ -230,13 +247,15 @@ class grader {
         $file->copy_content_to($tempfile);
 
         $output     = [];
-        $return_var = 0;
-        exec('pdftotext ' . escapeshellarg($tempfile) . ' -', $output, $return_var);
+        $return_var = $this->run_extractor('pdftotext', $tempfile, $output);
         @unlink($tempfile);
 
         // 127: the shell did not find the command.
         if ($return_var === 127) {
             throw new local\unreadable_file_exception('error_pdftotext_missing', $filename);
+        }
+        if ($return_var === 124) {
+            throw new local\unreadable_file_exception('error_file_too_large', $filename);
         }
         if ($return_var !== 0) {
             throw new local\unreadable_file_exception('error_file_unreadable', $filename);
@@ -281,32 +300,102 @@ class grader {
 
         $text = '';
 
-        if (function_exists('exec')) {
-            $output     = [];
-            $return_var = 0;
-            exec('docx2txt ' . escapeshellarg($tempfile) . ' -', $output, $return_var);
-            if ($return_var === 0) {
-                $text = implode("\n", $output);
-            }
-        }
-
-        if (trim($text) === '' && class_exists('ZipArchive')) {
-            $zip = new \ZipArchive();
-            if ($zip->open($tempfile) === true) {
-                $xml = $zip->getFromName('word/document.xml');
-                $zip->close();
-                if ($xml) {
-                    $text = trim(preg_replace('/\s+/', ' ', strip_tags($xml)));
+        try {
+            if (function_exists('exec')) {
+                $output     = [];
+                $return_var = $this->run_extractor('docx2txt', $tempfile, $output);
+                if ($return_var === 0) {
+                    $text = implode("\n", $output);
                 }
             }
-        }
 
-        @unlink($tempfile);
+            if (trim($text) === '') {
+                $xml = $this->read_zip_parts($tempfile, ['word/document.xml'], $file->get_filename());
+                if ($xml) {
+                    $text = trim(preg_replace('/\s+/', ' ', strip_tags(reset($xml))));
+                }
+            }
+        } finally {
+            @unlink($tempfile);
+        }
 
         if (trim($text) === '') {
             throw new local\unreadable_file_exception('error_file_unreadable', $file->get_filename());
         }
         return $text;
+    }
+
+    /**
+     * Run an external text extractor on a file, with a time limit where possible.
+     *
+     * The tools write the text to stdout ('-'). With coreutils' timeout available, a run
+     * that takes longer than EXTRACT_TIMEOUT is stopped and returns 124, so a crafted file
+     * cannot hold the cron process indefinitely.
+     *
+     * @param string $tool Command name, e.g. 'pdftotext'
+     * @param string $path File to extract
+     * @param array $output Receives the output lines
+     * @return int Exit code (127: command not found, 124: timed out)
+     */
+    private function run_extractor(string $tool, string $path, array &$output): int {
+        static $timeoutprefix = null;
+        if ($timeoutprefix === null) {
+            $found = [];
+            $rc = 1;
+            exec('command -v timeout 2>/dev/null', $found, $rc);
+            $timeoutprefix = ($rc === 0) ? 'timeout ' . self::EXTRACT_TIMEOUT . ' ' : '';
+        }
+
+        $return_var = 0;
+        exec($timeoutprefix . $tool . ' ' . escapeshellarg($path) . ' -', $output, $return_var);
+        return $return_var;
+    }
+
+    /**
+     * Read XML parts of a ZIP-based document (DOCX, PPTX, ODT), within MAX_XML_BYTES.
+     *
+     * The uncompressed size of each part is checked before it is read, so a small archive
+     * that inflates to gigabytes is rejected instead of exhausting the memory.
+     *
+     * @param string $path The archive on disk
+     * @param string[] $names Part names, read in this order; missing parts are skipped
+     * @param string $filename File name for the error message
+     * @return string[] Contents keyed by part name; empty if the archive cannot be opened
+     * @throws local\unreadable_file_exception When the parts together exceed MAX_XML_BYTES
+     */
+    private function read_zip_parts(string $path, array $names, string $filename): array {
+        if (!class_exists('ZipArchive')) {
+            return [];
+        }
+        $zip = new \ZipArchive();
+        if ($zip->open($path) !== true) {
+            return [];
+        }
+
+        $parts = [];
+        $budget = self::MAX_XML_BYTES;
+        try {
+            foreach ($names as $name) {
+                $stat = $zip->statName($name);
+                if ($stat === false) {
+                    continue;
+                }
+                $size = (int) $stat['size'];
+                $budget -= $size;
+                if ($budget < 0) {
+                    throw new local\unreadable_file_exception('error_file_too_large', $filename);
+                }
+                // The declared size comes from the archive itself, so the read is bounded by
+                // it as well. A length of 0 would mean "everything", hence the special case.
+                $content = ($size > 0) ? $zip->getFromName($name, $size) : '';
+                if ($content !== false) {
+                    $parts[$name] = $content;
+                }
+            }
+        } finally {
+            $zip->close();
+        }
+        return $parts;
     }
 
     /**
@@ -530,7 +619,13 @@ class grader {
             $text .= implode("\n\n", $fileparts);
         }
 
-        $content['text'] = trim($text);
+        $text = trim($text);
+        if (\core_text::strlen($text) > self::MAX_SUBMISSION_CHARS) {
+            $text = \core_text::substr($text, 0, self::MAX_SUBMISSION_CHARS) . "\n\n"
+                . get_string('submission_truncated', 'local_assignmentaifeedback', self::MAX_SUBMISSION_CHARS);
+        }
+
+        $content['text'] = $text;
         return $content;
     }
 
@@ -625,27 +720,27 @@ class grader {
         $tempfile = $tempdir . '/assignmentaifeedback_' . uniqid() . '.pptx';
         $file->copy_content_to($tempfile);
 
-        $text       = '';
-        $slidestext = '';
-
-        if (class_exists('ZipArchive')) {
-            $zip = new \ZipArchive();
-            if ($zip->open($tempfile) === true) {
-                for ($i = 1; $i <= 50; $i++) {
-                    $slide_xml = $zip->getFromName("ppt/slides/slide{$i}.xml");
-                    if ($slide_xml === false) {
-                        break;
-                    }
-
-                    $slide_text  = trim(preg_replace('/\s+/', ' ', strip_tags($slide_xml)));
-                    $slidestext .= $slide_text;
-                    $text       .= "\n\n" . get_string('slide_label', 'local_assignmentaifeedback', $i) . "\n" . $slide_text;
-                }
-                $zip->close();
-            }
+        $names = [];
+        for ($i = 1; $i <= 50; $i++) {
+            $names[$i] = "ppt/slides/slide{$i}.xml";
         }
 
-        @unlink($tempfile);
+        try {
+            $slides = $this->read_zip_parts($tempfile, $names, $file->get_filename());
+        } finally {
+            @unlink($tempfile);
+        }
+
+        $text       = '';
+        $slidestext = '';
+        foreach ($names as $i => $name) {
+            if (!isset($slides[$name])) {
+                continue;
+            }
+            $slide_text  = trim(preg_replace('/\s+/', ' ', strip_tags($slides[$name])));
+            $slidestext .= $slide_text;
+            $text       .= "\n\n" . get_string('slide_label', 'local_assignmentaifeedback', $i) . "\n" . $slide_text;
+        }
 
         // Slide labels alone are no content.
         if ($slidestext === '') {
@@ -668,18 +763,14 @@ class grader {
 
         $text = '';
 
-        if (class_exists('ZipArchive')) {
-            $zip = new \ZipArchive();
-            if ($zip->open($tempfile) === true) {
-                $xml = $zip->getFromName('content.xml');
-                $zip->close();
-                if ($xml) {
-                    $text = trim(preg_replace('/\s+/', ' ', strip_tags($xml)));
-                }
-            }
+        try {
+            $xml = $this->read_zip_parts($tempfile, ['content.xml'], $file->get_filename());
+        } finally {
+            @unlink($tempfile);
         }
-
-        @unlink($tempfile);
+        if ($xml) {
+            $text = trim(preg_replace('/\s+/', ' ', strip_tags(reset($xml))));
+        }
 
         if ($text === '') {
             throw new local\unreadable_file_exception('error_file_unreadable', $file->get_filename());

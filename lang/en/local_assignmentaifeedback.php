@@ -161,6 +161,8 @@ $string['unsupported_file_type'] = 'File type not supported for AI grading: {$a}
 $string['error_pdftotext_missing'] = 'The PDF file "{$a}" could not be read: pdftotext is not available on the server. The AI was not asked. Please contact the Moodle administration (package poppler-utils, or the setting "Let Open WebUI extract the text").';
 $string['error_pdf_notext'] = 'The PDF file "{$a}" contains no readable text, e.g. because it consists of scanned pages. The AI was not asked.';
 $string['error_file_unreadable'] = 'The file "{$a}" could not be read or contains no text. The AI was not asked.';
+$string['error_file_too_large'] = 'The file "{$a}" is too large or too complex to be read. The AI was not asked.';
+$string['submission_truncated'] = '[The submission was cut off here after {$a} characters.]';
 
 // Status and error messages.
 $string['no_ungraded'] = 'No pending submissions found that still need feedback.';

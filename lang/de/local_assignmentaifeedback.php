@@ -160,6 +160,8 @@ $string['unsupported_file_type'] = 'Dateityp wird für die KI-Bewertung nicht un
 $string['error_pdftotext_missing'] = 'Die PDF-Datei «{$a}» konnte nicht gelesen werden: pdftotext ist auf dem Server nicht verfügbar. Die KI wurde nicht angefragt. Bitte wenden Sie sich an die Moodle-Administration (Paket poppler-utils, oder Einstellung „Text von Open WebUI extrahieren lassen").';
 $string['error_pdf_notext'] = 'Die PDF-Datei «{$a}» enthält keinen auslesbaren Text, z. B. weil sie aus eingescannten Seiten besteht. Die KI wurde nicht angefragt.';
 $string['error_file_unreadable'] = 'Die Datei «{$a}» konnte nicht gelesen werden oder enthält keinen Text. Die KI wurde nicht angefragt.';
+$string['error_file_too_large'] = 'Die Datei «{$a}» ist zu gross oder zu komplex, um gelesen zu werden. Die KI wurde nicht angefragt.';
+$string['submission_truncated'] = '[Die Abgabe wurde hier nach {$a} Zeichen abgeschnitten.]';
 
 // Status- und Fehlermeldungen.
 $string['no_ungraded'] = 'Keine offenen Abgaben gefunden, für die noch kein Feedback vorliegt.';
