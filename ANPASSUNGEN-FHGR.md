@@ -166,8 +166,9 @@ Opt-in pro Aufgabe, asynchron über den Moodle-Cron.
 - **Ad-hoc-Task** `classes/task/autograde_task.php`: erzeugt den Vorschlag im Hintergrund
   (Cron) und speichert ihn in `local_aigrade_feedback` (keine Note, nur Panel).
 - **Dienstkonto** (`settings.php`, `autograde_user`): Konto, unter dem der KI-Aufruf läuft
-  (braucht `local/ai_manager:use`, bestätigte Nutzung, Kontingent). Leer = Fallback auf eine
-  bewertungsberechtigte Lehrperson des Kurses.
+  (braucht `local/ai_manager:use`, bestätigte Nutzung, Kontingent). Pflicht für automatische
+  Läufe: Leer = Fehler im Panel, kein Fallback auf eine Lehrperson des Kurses (deren Kontingent
+  und KI-Protokoll würden sonst ungefragt belastet).
 - **Voraussetzungen:** laufender Cron; Modell-/Cron-Kapazität für Deadlines.
 - **Verhalten:** bereits vorhandenes Feedback wird nicht überschrieben (kein Re-Grade bei
   erneuter Abgabe in v1). Fehler landen im Cron-Log (`mtrace`).

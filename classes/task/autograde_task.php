@@ -245,23 +245,19 @@ class autograde_task extends \core\task\adhoc_task {
             return null;
         }
 
-        // 1) Configured service account (username).
+        // 1) Configured service account (username). There is deliberately no fallback to
+        // a teacher of the course: the request would use up that person's AI quota and be
+        // logged in local_ai_manager under their name, with the student's submission as
+        // the prompt, although they never sent it. Without a service account the run
+        // fails visibly (error_no_grader_account) instead.
         $username = trim((string) get_config('local_assignmentaifeedback', 'autograde_user'));
-        if ($username !== '') {
-            $user = \core_user::get_user_by_username($username, '*', null, IGNORE_MISSING);
-            if ($user && $user->confirmed && empty($user->deleted) && empty($user->suspended)) {
-                return $user;
-            }
-            // Configured but invalid: do not silently fall back to someone else.
+        if ($username === '') {
             return null;
         }
-
-        // 2) Fallback: an enrolled user with the grading capability in this context.
-        $users = get_enrolled_users($context, 'local/assignmentaifeedback:grade', 0, 'u.*', null, 0, 1);
-        if (!empty($users)) {
-            return reset($users);
+        $user = \core_user::get_user_by_username($username, '*', null, IGNORE_MISSING);
+        if ($user && $user->confirmed && empty($user->deleted) && empty($user->suspended)) {
+            return $user;
         }
-
         return null;
     }
 }
